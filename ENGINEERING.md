@@ -155,9 +155,10 @@ the rules above it would have needed a major version. The rules apply from the r
   the `swift-tools-version`, is a breaking change.
 - `.github/workflows/ci.yml` is the place that says what CI runs; this file does not restate it.
   The policy needs three facts. The jobs that compile use Xcode 26.6, except the iOS 18.6 cell
-  of the `test` job, which uses Xcode 26.3 (Swift 6.2.4) on `macos-15`; no job runs an older
-  compiler of Swift 6.2, which the manifest allows. The `test` job runs iOS 26.5 and iOS 18.6. The
-  `watchos` job runs the suite on watchOS 26.5 and builds the library for the watchOS device SDK.
+  of the `test` job, which uses Xcode 26.3 (Swift 6.2.4) on `macos-15`; no job runs a Swift 6.2
+  compiler older than 6.2.4, although the manifest allows one. The `test` job runs iOS 26.5 and
+  iOS 18.6. The `watchos` job runs the suite on watchOS 26.5 and builds the library for the watchOS
+  device SDK.
 - "Oldest tested runtime" and "oldest supported version" are different statements. The supported
   version is a promise: the platforms the manifest declares. The tested runtime is evidence: the
   oldest runtime the tests run on. That is iOS 18.6 against a promise of iOS 17.0, watchOS 26.5
