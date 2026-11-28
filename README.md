@@ -58,7 +58,8 @@ What each platform is verified with:
 | Platform | How |
 |---|---|
 | iOS 26.5 (Xcode 26.6) | the tests run on a simulator in CI, for the library and the example app |
-| iOS 17.5 | the library's tests run on a simulator before a release |
+| iOS 18.6 (Xcode 26.3) | the library's tests run on a simulator in CI |
+| iOS 17 | declared, not run: the oldest iOS runtime the tests run on is 18.6 |
 | macOS, the host | the tests run in CI on macOS 26 under the Thread Sanitizer |
 | macOS 13 | declared, not run: the oldest macOS the tests run on is 26 |
 | watchOS 26.5 (Xcode 26.6) | the library's tests run on a simulator in CI, and CI builds the library for the watchOS device SDK |
