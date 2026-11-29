@@ -19,7 +19,8 @@ declaration and every observable behaviour. Each change belongs to one of three 
 The rule is strict and has no carve-out: every change of observable behaviour is breaking. That
 includes a crash that stops happening and a behaviour brought back in line with the documentation.
 A breaking change needs the maintainer's decision, a migration note in `CHANGELOG.md` and a major
-version.
+version. One may ship in a minor version: the rise of the iOS floor that "Toolchain and platforms"
+describes.
 
 | Change | Class | Release |
 |---|---|---|
@@ -33,7 +34,7 @@ version.
 | A CI or tool pin, such as a runner image or the SwiftLint version | none | patch, or no release |
 | A pure refactor | none | patch, or no release |
 | A crash that stops happening | breaking | major |
-| Raising the iOS floor to iOS 18, see "Toolchain and platforms" | the one exception | minor |
+| Raising the iOS floor to iOS 18, see "Toolchain and platforms" | breaking | minor, the one exception |
 
 A new protocol requirement with a default implementation is additive only when its name is new to
 the protocol and to its extensions, and a review finds no member of a conformer that the
@@ -153,11 +154,11 @@ the rules above it would have needed a major version. The rules apply from the r
 - The manifest declares `swift-tools-version: 6.2` and the Swift 6 language mode, so the package
   needs Xcode 26 or later. `ExistentialAny` is on in every target.
 - The declared platforms are iOS 18.0, watchOS 10.0 and macOS 13.0. Raising a platform floor, or
-  the `swift-tools-version`, is a breaking change, with one exception. By the maintainer's decision
-  of 2026-11-29 the iOS floor may rise to the minimum the family supports and tests in CI (iOS 18)
-  in a minor version. A package or app that declares iOS 17 and depends on this library with
-  `from:` then fails to build; it has to stay below 2.1.0, the version that raised the floor.
-  Raising any other platform floor stays breaking.
+  the `swift-tools-version`, is a breaking change. One such change may ship in a minor version: by
+  the maintainer's decision of 2026-11-29 the iOS floor may rise to the minimum the family
+  supports and tests in CI (iOS 18) in a minor version. A package or app that declares iOS 17 and
+  depends on this library with `from:` then fails to build; it has to stay below 2.1.0, the version
+  that raised the floor. Raising any other platform floor stays breaking.
 - `.github/workflows/ci.yml` is the place that says what CI runs; this file does not restate it.
   The policy needs three facts. The jobs that compile use Xcode 26.6, except the iOS 18.6 cell
   of the `test` job, which uses Xcode 26.3 (Swift 6.2.4) on `macos-15`; no job runs a Swift 6.2

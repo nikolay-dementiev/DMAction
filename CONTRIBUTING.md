@@ -153,7 +153,9 @@ merge first, then tag. Before the tag is pushed:
    asks for the version being released, `from: "<version>"`, and `Scripts/check-manifest.sh`
    checks it against that heading, so the release pull request updates both together.
 2. Every breaking change, as ENGINEERING.md defines it, needs a new major version, with no
-   exception for a small one. A removed or changed line of the interface is one:
+   exception for a small one. The one that ENGINEERING.md allows in a minor version is the rise of
+   the iOS floor to iOS 18, whose note stands under `### Changed`. A removed or changed line of the
+   interface is a breaking change:
    `Scripts/check-api.sh --since <previous version>` lists them. A change of behaviour is another,
    and the notes of the release declare it in a `### Breaking changes` subsection, in any letter
    case, because no script can see behaviour: a change listed under `### Changed` alone does not

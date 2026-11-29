@@ -26,7 +26,8 @@ and states none of its own. Report each finding in the format of
   (ENGINEERING.md, "a review finds no member of a conformer that the requirement would capture")
 - A breaking change without the maintainer's decision, a migration note in `CHANGELOG.md` and a
   major version. For a change of behaviour the notes declare it in a `### Breaking changes`
-  subsection, because no script sees behaviour. (ENGINEERING.md, "A breaking change needs the
+  subsection, because no script sees behaviour. The rise of the iOS floor that ENGINEERING.md
+  allows in a minor version is not reported. (ENGINEERING.md, "A breaking change needs the
   maintainer's decision") (CONTRIBUTING.md, "Every breaking change, as ENGINEERING.md defines it")
   (CONTRIBUTING.md, "a change listed under `### Changed` alone does not count")
 - A compiler deprecation attribute in a 1.x release. (ENGINEERING.md, "Deprecation")

@@ -59,6 +59,7 @@ What each platform is verified with:
 |---|---|
 | iOS 26.5 (Xcode 26.6) | the tests run on a simulator in CI, for the library and the example app |
 | iOS 18.6 (Xcode 26.3) | the library's tests run on a simulator in CI |
+| iOS 18.0 | declared, not run: the oldest iOS runtime the tests run on is 18.6 |
 | macOS, the host | the tests run in CI on macOS 26 under the Thread Sanitizer |
 | macOS 13 | declared, not run: the oldest macOS the tests run on is 26 |
 | watchOS 26.5 (Xcode 26.6) | the library's tests run on a simulator in CI, and CI builds the library for the watchOS device SDK |
@@ -341,7 +342,8 @@ written. `CONTRIBUTING.md` lists the commands.
 
 DMAction follows semantic versioning. `CHANGELOG.md` records every release. From the release after
 1.1.0 on, every breaking change, as ENGINEERING.md defines it, needs a major version, and a fix
-of behaviour is one; [ENGINEERING.md](ENGINEERING.md) has the rules.
+of behaviour is one; [ENGINEERING.md](ENGINEERING.md) has the rules. The one exception they allow
+is the rise of the iOS floor to iOS 18, which 2.1.0 makes.
 
 Coming from 1.0.x: no declaration changed, but some behaviour did, and `CHANGELOG.md` lists each
 change with a table. The ones most likely to matter:
