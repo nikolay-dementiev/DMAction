@@ -4,7 +4,7 @@ Compose completion-based actions with retries and fallbacks, and get one result 
 
 [![CI](https://github.com/nikolay-dementiev/DMAction/actions/workflows/ci.yml/badge.svg)](https://github.com/nikolay-dementiev/DMAction/actions/workflows/ci.yml)
 [![Swift 6.2+](https://img.shields.io/badge/Swift-6.2%2B-orange?style=flat-square)](#requirements)
-[![Platforms](https://img.shields.io/badge/Platforms-iOS_17%2B_%7C_watchOS_10%2B_%7C_macOS_13%2B-yellowgreen?style=flat-square)](#requirements)
+[![Platforms](https://img.shields.io/badge/Platforms-iOS_18%2B_%7C_watchOS_10%2B_%7C_macOS_13%2B-yellowgreen?style=flat-square)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnikolay-dementiev%2FDMAction.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnikolay-dementiev%2FDMAction?ref=badge_shield)
 [![Commit activity](https://img.shields.io/github/commit-activity/y/nikolay-dementiev/DMAction)](https://github.com/nikolay-dementiev/DMAction/graphs/commit-activity)
@@ -51,7 +51,7 @@ It is not a fit when:
 ## Requirements
 
 - Swift 6.2 or later, which is Xcode 26 or later.
-- iOS 17 or later, watchOS 10 or later, or macOS 13 or later.
+- iOS 18 or later, watchOS 10 or later, or macOS 13 or later.
 
 What each platform is verified with:
 
@@ -59,7 +59,6 @@ What each platform is verified with:
 |---|---|
 | iOS 26.5 (Xcode 26.6) | the tests run on a simulator in CI, for the library and the example app |
 | iOS 18.6 (Xcode 26.3) | the library's tests run on a simulator in CI |
-| iOS 17 | declared, not run: the oldest iOS runtime the tests run on is 18.6 |
 | macOS, the host | the tests run in CI on macOS 26 under the Thread Sanitizer |
 | macOS 13 | declared, not run: the oldest macOS the tests run on is 26 |
 | watchOS 26.5 (Xcode 26.6) | the library's tests run on a simulator in CI, and CI builds the library for the watchOS device SDK |
@@ -77,7 +76,7 @@ import PackageDescription
 
 let package = Package(
     name: "MyApp",
-    platforms: [.iOS(.v17), .macOS(.v13)],
+    platforms: [.iOS(.v18), .macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/nikolay-dementiev/DMAction.git", from: "2.0.0"),
     ],

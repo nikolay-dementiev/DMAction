@@ -9,7 +9,7 @@ let swiftSettings: [SwiftSetting] = [.enableUpcomingFeature("ExistentialAny")]
 let package = Package(
     name: "DMAction",
     platforms: [
-        .iOS(.v17),
+        .iOS(.v18),
         .watchOS(.v10),
         .macOS(.v13),
     ],
