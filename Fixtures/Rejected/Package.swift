@@ -20,7 +20,7 @@ let shapes = [
 let package = Package(
     name: "Rejected",
     platforms: [
-        .iOS(.v17),
+        .iOS(.v18),
         .macOS(.v14)
     ],
     dependencies: [

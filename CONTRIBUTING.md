@@ -7,7 +7,7 @@ compatibility and release policy.
 ## Build and test
 
 You need Xcode 26 or later (Swift 6.2) and an iOS simulator, and a watchOS one to run the
-watchOS tests. CI runs Xcode 26.6.
+watchOS tests. CI runs Xcode 26.6, and Xcode 26.3 for the tests on iOS 18.6.
 
 ```bash
 swift test
@@ -153,7 +153,9 @@ merge first, then tag. Before the tag is pushed:
    asks for the version being released, `from: "<version>"`, and `Scripts/check-manifest.sh`
    checks it against that heading, so the release pull request updates both together.
 2. Every breaking change, as ENGINEERING.md defines it, needs a new major version, with no
-   exception for a small one. A removed or changed line of the interface is one:
+   exception for a small one. The one that ENGINEERING.md allows in a minor version is the rise of
+   the iOS floor to iOS 18, whose note stands under `### Changed`. A removed or changed line of the
+   interface is a breaking change:
    `Scripts/check-api.sh --since <previous version>` lists them. A change of behaviour is another,
    and the notes of the release declare it in a `### Breaking changes` subsection, in any letter
    case, because no script can see behaviour: a change listed under `### Changed` alone does not
@@ -168,9 +170,6 @@ merge first, then tag. Before the tag is pushed:
    It cannot tell a line that a new compiler reworded from a line that the code changed, so both
    count. Run `Scripts/check-api.sh` first, since the baseline is the interface of the library
    only while that check passes.
-3. The library's tests pass on an iOS 17 simulator, the oldest version the package supports. CI
-   runs iOS 26.5 only, so this run is local:
-   `xcodebuild test -scheme DMAction -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'`.
 
 On the tag, the release workflow runs the check, makes sure the tagged commit is on `main`, runs the
 whole CI workflow, makes sure the tag still points at the commit CI tested, and drafts a GitHub

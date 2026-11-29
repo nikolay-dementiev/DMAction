@@ -21,7 +21,8 @@ format of [Documentation/Review/README.md](../../../Documentation/Review/README.
   (ENGINEERING.md, "No dependency without the maintainer's approval")
   (AGENTS.md, "Add no dependency without the maintainer's approval")
 - A raised platform floor or `swift-tools-version`, a `defaultIsolation` in the manifest, or a test
-  framework other than XCTest. (ENGINEERING.md, "Toolchain and platforms")
+  framework other than XCTest. The one rise of the iOS floor that ENGINEERING.md allows in a minor
+  version is not reported. (ENGINEERING.md, "Toolchain and platforms")
 - Code in the wrong folder: the plan as data in `Domain/`, the executor in `Adapters/`, the facade
   at the root. No lint rule keeps `Domain/` from naming the executor or `Adapters/` from naming the
   facade, so the reviewer does. (ENGINEERING.md, "Two folders under the facade")

@@ -169,17 +169,17 @@ self_test() {
 
     mkdir -p "$SELF_TEST_WORK/probe/consumer"
     printf '## [Unreleased]\n\n## [2.0.0] - 2026-11-27\n\n## [1.1.0] - 2026-10-03\n' > "$SELF_TEST_WORK/CHANGELOG.md"
-    printf '{"platforms":[{"platformName":"ios","version":"17.0"},{"platformName":"watchos","version":"10.0"}]}\n' > "$SELF_TEST_WORK/floors.json"
+    printf '{"platforms":[{"platformName":"ios","version":"18.0"},{"platformName":"watchos","version":"10.0"}]}\n' > "$SELF_TEST_WORK/floors.json"
     installs() {  # <name> <expected status> <expected text> <url> <version> <platforms>
         # shellcheck disable=SC2016  # the backticks are the fence of a Markdown code block
         printf '```swift\nlet package = Package(\n    platforms: [%s],\n    dependencies: [.package(url: "%s", from: "%s")]\n)\n```\n' "$6" "$4" "$5" > "$SELF_TEST_WORK/README.md"
         judge "$1" "$2" "$3" "$SELF_TEST_WORK/installation.py" "$SELF_TEST_WORK/README.md" "$SELF_TEST_WORK/CHANGELOG.md" "$SELF_TEST_WORK/probe" "$SELF_TEST_WORK/floors.json" "$PACKAGE_URL"
     }
-    installs "the package URL at the newest release" 0 "2.0.0 DMAction" "$PACKAGE_URL" 2.0.0 ".iOS(.v17), .watchOS(.v10)"
-    installs "another URL" 1 "README.md installs from https://example.invalid/DMAction.git" https://example.invalid/DMAction.git 2.0.0 ".iOS(.v17)"
-    installs "a version behind the newest release" 1 "the newest release heading of CHANGELOG.md is 2.0.0" "$PACKAGE_URL" 1.1.0 ".iOS(.v17)"
+    installs "the package URL at the newest release" 0 "2.0.0 DMAction" "$PACKAGE_URL" 2.0.0 ".iOS(.v18), .watchOS(.v10)"
+    installs "another URL" 1 "README.md installs from https://example.invalid/DMAction.git" https://example.invalid/DMAction.git 2.0.0 ".iOS(.v18)"
+    installs "a version behind the newest release" 1 "the newest release heading of CHANGELOG.md is 2.0.0" "$PACKAGE_URL" 1.1.0 ".iOS(.v18)"
     installs "a platform below the package's floor" 1 "the package needs watchOS 10.0" "$PACKAGE_URL" 2.0.0 ".watchOS(.v7)"
-    installs "a platform the package does not declare" 1 "a platform the package does not declare" "$PACKAGE_URL" 2.0.0 ".tvOS(.v17)"
+    installs "a platform the package does not declare" 1 "a platform the package does not declare" "$PACKAGE_URL" 2.0.0 ".tvOS(.v18)"
     if [ "$failures" -gt 0 ]; then
         echo "check-manifest: self-test: $failures of $total checks failed" >&2
         exit 1

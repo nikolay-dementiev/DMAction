@@ -232,7 +232,7 @@ fi
 if [ "${#IOS[@]}" -gt 0 ]; then
     write_canary "$WORK/ios/Sources/$CANARY/$CANARY.swift"
     TARGET_LIST="$(printf '"%s", ' "${IOS[@]}" "$CANARY")"
-    write_manifest "$WORK/ios" ".iOS(.v17)" target ".library(name: \"Snippets\", targets: [${TARGET_LIST%, }])" "${IOS[@]}" "$CANARY"
+    write_manifest "$WORK/ios" ".iOS(.v18)" target ".library(name: \"Snippets\", targets: [${TARGET_LIST%, }])" "${IOS[@]}" "$CANARY"
     if (cd "$WORK/ios" && xcodebuild build \
             -scheme Snippets \
             -destination 'generic/platform=iOS Simulator' \
