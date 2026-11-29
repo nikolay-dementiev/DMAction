@@ -3,6 +3,17 @@
 All notable changes to DMAction are recorded in this file. The format follows Keep a Changelog
 1.1.0, and versions follow Semantic Versioning 2.0.0.
 
+## [2.1.0] - 2026-11-29
+
+### Changed
+
+- The library needs iOS 18 or later. Up to 2.0.0 it needed iOS 17.0. A package or app that declares
+  iOS 17 and depends on DMAction with `from:` fails to build as soon as Swift Package Manager
+  resolves this version, because it picks the newest version in range and does not look at
+  platforms. 2.0.0 is the last version for iOS 17: to stay on it, require `exact: "2.0.0"` or
+  `.upToNextMinor(from: "2.0.0")`. The watchOS and macOS floors and the public interface do not
+  change.
+
 ## [2.0.0] - 2026-11-27
 
 ### Breaking changes
