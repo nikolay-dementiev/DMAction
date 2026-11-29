@@ -33,6 +33,7 @@ version.
 | A CI or tool pin, such as a runner image or the SwiftLint version | none | patch, or no release |
 | A pure refactor | none | patch, or no release |
 | A crash that stops happening | breaking | major |
+| Raising the iOS floor to iOS 18, see "Toolchain and platforms" | the one exception | minor |
 
 A new protocol requirement with a default implementation is additive only when its name is new to
 the protocol and to its extensions, and a review finds no member of a conformer that the
@@ -151,8 +152,12 @@ the rules above it would have needed a major version. The rules apply from the r
 
 - The manifest declares `swift-tools-version: 6.2` and the Swift 6 language mode, so the package
   needs Xcode 26 or later. `ExistentialAny` is on in every target.
-- The declared platforms are iOS 17.0, watchOS 10.0 and macOS 13.0. Raising a platform floor, or
-  the `swift-tools-version`, is a breaking change.
+- The declared platforms are iOS 18.0, watchOS 10.0 and macOS 13.0. Raising a platform floor, or
+  the `swift-tools-version`, is a breaking change, with one exception. By the maintainer's decision
+  of 2026-11-29 the iOS floor may rise to the minimum the family supports and tests in CI (iOS 18)
+  in a minor version. A package or app that declares iOS 17 and depends on this library with
+  `from:` then fails to build; it has to stay below 2.1.0, the version that raised the floor.
+  Raising any other platform floor stays breaking.
 - `.github/workflows/ci.yml` is the place that says what CI runs; this file does not restate it.
   The policy needs three facts. The jobs that compile use Xcode 26.6, except the iOS 18.6 cell
   of the `test` job, which uses Xcode 26.3 (Swift 6.2.4) on `macos-15`; no job runs a Swift 6.2
@@ -161,7 +166,7 @@ the rules above it would have needed a major version. The rules apply from the r
   device SDK.
 - "Oldest tested runtime" and "oldest supported version" are different statements. The supported
   version is a promise: the platforms the manifest declares. The tested runtime is evidence: the
-  oldest runtime the tests run on. That is iOS 18.6 against a promise of iOS 17.0, watchOS 26.5
+  oldest runtime the tests run on. That is iOS 18.6 against a promise of iOS 18.0, watchOS 26.5
   against a promise of watchOS 10.0, and macOS 26 against a promise of macOS 13.0.
 - No dependency without the maintainer's approval. DMCore is the one that is approved.
   `Scripts/check-manifest.sh` rejects any other dependency in the manifest, named, and DMCore
