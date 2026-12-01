@@ -22,11 +22,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides from the changed paths which jobs a pull request or a push to main needs
-  # (Scripts/ci-changes.sh). It runs on Linux, so it takes no macOS slot. The clone has its whole
-  # history: the diff against the base needs the merge base or the commit main had before the push,
-  # and a diff that cannot be made runs every job. The schedule, a manual run and the release (a
-  # version tag) run every job.
+  # Decides from the changed paths which jobs a pull request or a push to main needs (the
+  # ci-changes command of DMDevKit; devkit.conf names the jobs of each group). It runs on Linux, so
+  # it takes no macOS slot. The clone has its whole history: the diff needs the base commit, which
+  # is the base of the pull request or the commit main had before the push, and a diff that cannot
+  # be made runs every job. The schedule, a manual run and the release (a version tag) run every
+  # job.
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -38,8 +39,30 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The one place that says which DMDevKit this repository uses is Tools/Package.resolved.
+      - name: Read the pinned DMDevKit revision
+        id: devkit
+        run: |
+          set -euo pipefail
+          revision="$(python3 -c '
+          import json, sys
+          with open("Tools/Package.resolved") as file:
+              pins = json.load(file)["pins"]
+          revisions = [pin["state"]["revision"] for pin in pins if pin["identity"] == "dmdevkit"]
+          if not revisions:
+              sys.exit("Tools/Package.resolved has no pin of dmdevkit")
+          print(revisions[0])
+          ')"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a commit name: $revision" >&2; exit 1; }
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nikolay-dementiev/DMDevKit
+          ref: ${{ steps.devkit.outputs.revision }}
+          path: .dmdevkit
+          persist-credentials: false
       - name: Check the filter
-        run: Scripts/ci-changes.sh --self-test
+        run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-workflow
       - name: Decide which jobs run
         id: decide
         env:
@@ -49,7 +72,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           set -o pipefail
-          Scripts/ci-changes.sh "$EVENT" "$BASE" "$REF" | tee -a "$GITHUB_OUTPUT"
+          .dmdevkit/Sources/devkit/Resources/run.sh ci-changes "$EVENT" "$BASE" "$REF" | tee -a "$GITHUB_OUTPUT"
   lint:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.light != 'skip' }}
