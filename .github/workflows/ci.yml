@@ -39,12 +39,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The one place that says which DMDevKit this repository uses is Tools/Package.resolved.
+      # The one place that says which DMDevKit this repository uses is Tools/Package.resolved. With
+      # -I python takes no module from the checkout, where a json.py would replace the standard one.
       - name: Read the pinned DMDevKit revision
         id: devkit
         run: |
           set -euo pipefail
-          revision="$(python3 -c '
+          revision="$(python3 -I -c '
           import json, sys
           with open("Tools/Package.resolved") as file:
               pins = json.load(file)["pins"]
