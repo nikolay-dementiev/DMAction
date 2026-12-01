@@ -17,6 +17,7 @@ Compose completion-based actions with retries and fallbacks, and get one result 
 </p>
 
 - [What it is](#what-it-is)
+- [Command line](#command-line)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
@@ -47,6 +48,98 @@ It is not a fit when:
   error;
 - the work has to be cancelled: an action has no cancellation. Cancelling the task of `runAsync`
   ends the wait with `CancellationError`, and the producer keeps working.
+
+## Command line
+
+<!-- cli:begin -->
+One copy-paste example for each command, from the repository root, at the DMDevKit release that
+`Tools/Package.resolved` pins. Usage, options, output and exit statuses are in the
+[command reference on DMDevKit's main branch](https://github.com/nikolay-dementiev/DMDevKit/blob/main/Documentation/CLI.md).
+The examples of `export-coverage` and `count-tests` read the result bundle that
+`xcodebuild test -resultBundlePath .build/DMAction.xcresult` writes.
+
+<details>
+<summary><code>devkit lint</code>: lints the repository with the pinned SwiftLint</summary>
+
+```sh
+swift run --package-path Tools devkit lint
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-lint-contract</code>: proves that the lint rules fire where expected</summary>
+
+```sh
+swift run --package-path Tools devkit check-lint-contract
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-lint-tool</code>: proves that the lint tool is fetched safely</summary>
+
+```sh
+swift run --package-path Tools devkit check-lint-tool
+```
+
+</details>
+
+<details>
+<summary><code>devkit prepare-simulator</code>: boots a simulator and prints its UDID</summary>
+
+```sh
+swift run --package-path Tools devkit prepare-simulator "iPhone 17" 26.5
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-api</code>: compares the public interface with the baseline</summary>
+
+```sh
+swift run --package-path Tools devkit check-api
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-release</code>: checks a version against the changelog and the interface</summary>
+
+```sh
+swift run --package-path Tools devkit check-release 2.1.0
+```
+
+</details>
+
+<details>
+<summary><code>devkit export-coverage</code>: exports the line coverage of a result bundle to LCOV</summary>
+
+```sh
+swift run --package-path Tools devkit export-coverage .build/DMAction.xcresult DMAction .build/coverage.lcov
+```
+
+</details>
+
+<details>
+<summary><code>devkit count-tests</code>: checks that every test ran and passed in a result bundle</summary>
+
+```sh
+swift run --package-path Tools devkit count-tests .build/DMAction.xcresult 'Tests/DMActionTests/*.swift'
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-wrappers</code>: checks that the wrapper scripts forward to devkit</summary>
+
+```sh
+swift run --package-path Tools devkit check-wrappers
+```
+
+</details>
+
+<!-- cli:end -->
 
 ## Requirements
 
