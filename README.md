@@ -52,11 +52,17 @@ It is not a fit when:
 ## Command line
 
 <!-- cli:begin -->
-One copy-paste example for each command, from the repository root, at the DMDevKit release that
-`Tools/Package.resolved` pins. Usage, options, output and exit statuses are in the
+One copy-paste example for each command that a script in `Scripts/` forwards to, from the
+repository root, at the DMDevKit release that `Tools/Package.resolved` pins. Usage, options, output
+and exit statuses are in the
 [command reference on DMDevKit's main branch](https://github.com/nikolay-dementiev/DMDevKit/blob/main/Documentation/CLI.md).
-The examples of `export-coverage` and `count-tests` read the result bundle that
-`xcodebuild test -resultBundlePath .build/DMAction.xcresult` writes.
+
+The examples of `export-coverage` and `count-tests` read the result bundle that this command writes.
+It stops when the bundle already exists.
+
+```sh
+xcodebuild test -scheme DMAction -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' -enableCodeCoverage YES -resultBundlePath .build/DMAction.xcresult
+```
 
 <details>
 <summary><code>devkit lint</code>: lints the repository with the pinned SwiftLint</summary>
