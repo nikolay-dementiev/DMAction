@@ -46,7 +46,10 @@ The checks below are scripts in `Scripts/`, and CI runs them as you do, except
 `check-example-project.sh`, which needs XcodeGen, and `check-wrappers.sh`, which CI replaces by the
 command it forwards to, `swift run --quiet --package-path Tools devkit check-wrappers`, so that a
 fault of the script cannot turn the check into another one. The CI jobs that build and test run the
-commands of "Build and test" and of "The example app".
+commands of "Build and test" and of "The example app". CI also runs
+`swift run --quiet --package-path Tools devkit check-cli-docs`, which has no script: it checks that
+the "Command line" section of the README has an example for each command that `WRAPPERS` in
+`devkit.conf` lists.
 
 | Script | What it checks |
 |---|---|
@@ -89,8 +92,9 @@ the root. The other scripts of `Scripts/` have not moved: `check-api-digester.sh
   fetch DMDevKit.
 - `devkit.conf` holds the settings of this repository that the commands read: the module and the
   library folder, the compiler flags of the interface check, the lint rules and the folder of their
-  fixtures, that the repository has no pod (`COCOAPODS`), and the list of the wrappers
-  (`WRAPPERS`). Each setting is written there once, except the compiler flags: `SWIFT_FLAGS`
+  fixtures, that the repository has no pod (`COCOAPODS`), the list of the wrappers (`WRAPPERS`),
+  and the CI jobs that a change of documents alone still runs (`CI_LIGHT_JOBS`) or skips
+  (`CI_HEAVY_JOBS`). Each setting is written there once, except the compiler flags: `SWIFT_FLAGS`
   repeats what `Package.swift` sets, and no check compares the two, so change both. A change to a
   command is a change to DMDevKit.
 - The first run builds `devkit`, takes several seconds and prints the lines that SwiftPM writes
@@ -151,7 +155,9 @@ merge first, then tag. Before the tag is pushed:
    under it. `Scripts/check-release.sh <version>` checks it, in a clone that has the history and
    the tags (`git fetch --unshallow --tags` otherwise). The README's installation manifest
    asks for the version being released, `from: "<version>"`, and `Scripts/check-manifest.sh`
-   checks it against that heading, so the release pull request updates both together.
+   checks it against that heading, so the release pull request updates both together. The
+   `check-release` example in the README moves to the new version in the same commit as the
+   heading, because the command fails for an older version.
 2. Every breaking change, as ENGINEERING.md defines it, needs a new major version, with no
    exception for a small one. The one that ENGINEERING.md allows in a minor version is the rise of
    the iOS floor to iOS 18, whose note stands under `### Changed`. A removed or changed line of the
