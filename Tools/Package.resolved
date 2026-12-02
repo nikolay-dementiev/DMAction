@@ -1,13 +1,13 @@
 {
-  "originHash" : "807fcbe15c0412d8b1c7d0b508b78b0e2d9b4aaef04040fa9c479e447dafc406",
+  "originHash" : "c8472d91e864292209a29a9d68fb2e553fd98d600f3d4d474416281e2762186b",
   "pins" : [
     {
       "identity" : "dmdevkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nikolay-dementiev/DMDevKit",
       "state" : {
-        "revision" : "90c8dc6c248d96adf6cd70eda946ac29161bbdaa",
-        "version" : "0.6.0"
+        "revision" : "dfef0ae20a5b93615264d1024d06612caa120a2d",
+        "version" : "0.7.0"
       }
     }
   ],

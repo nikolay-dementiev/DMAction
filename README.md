@@ -23,6 +23,7 @@ Compose completion-based actions with retries and fallbacks, and get one result 
 - [Usage](#usage)
 - [Behaviour your app must know](#behaviour-your-app-must-know)
 - [Example app and tests](#example-app-and-tests)
+- [Command line](#command-line)
 - [Versions and migration](#versions-and-migration)
 - [The family](#the-family)
 - [Contributing, security, licence](#contributing-security-licence)
@@ -337,6 +338,104 @@ line coverage is a gate in CI. CI also checks that the public interface matches 
 a consumer of the package builds, that the documentation builds without a warning, and that every
 Swift example, in this README, the documentation catalog and the doc comments, compiles as
 written. `CONTRIBUTING.md` lists the commands.
+
+## Command line
+
+<!-- cli:begin -->
+One copy-paste example for each command that a script in `Scripts/` forwards to, from the
+repository root, at the DMDevKit release that `Tools/Package.resolved` pins. Usage, options, output
+and exit statuses are in the
+[command reference on DMDevKit's main branch](https://github.com/nikolay-dementiev/DMDevKit/blob/main/Documentation/CLI.md).
+
+The examples of `export-coverage` and `count-tests` read the result bundle that this command writes.
+It stops when the bundle already exists.
+
+```sh
+xcodebuild test -scheme DMAction -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' -enableCodeCoverage YES -resultBundlePath .build/DMAction.xcresult
+```
+
+<details>
+<summary><code>devkit lint</code>: lints the repository with the pinned SwiftLint</summary>
+
+```sh
+swift run --package-path Tools devkit lint
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-lint-contract</code>: proves that the lint rules fire where expected</summary>
+
+```sh
+swift run --package-path Tools devkit check-lint-contract
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-lint-tool</code>: proves that the lint tool is fetched safely</summary>
+
+```sh
+swift run --package-path Tools devkit check-lint-tool
+```
+
+</details>
+
+<details>
+<summary><code>devkit prepare-simulator</code>: boots a simulator and prints its UDID</summary>
+
+```sh
+swift run --package-path Tools devkit prepare-simulator "iPhone 17" 26.5
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-api</code>: compares the public interface with the baseline</summary>
+
+```sh
+swift run --package-path Tools devkit check-api
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-release</code>: checks a version against the changelog and the interface</summary>
+
+```sh
+swift run --package-path Tools devkit check-release 2.1.0
+```
+
+</details>
+
+<details>
+<summary><code>devkit export-coverage</code>: exports the line coverage of a result bundle to LCOV</summary>
+
+```sh
+swift run --package-path Tools devkit export-coverage .build/DMAction.xcresult DMAction .build/coverage.lcov
+```
+
+</details>
+
+<details>
+<summary><code>devkit count-tests</code>: checks that every test ran and passed in a result bundle</summary>
+
+```sh
+swift run --package-path Tools devkit count-tests .build/DMAction.xcresult 'Tests/DMActionTests/*.swift'
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-wrappers</code>: checks that the wrapper scripts forward to devkit</summary>
+
+```sh
+swift run --package-path Tools devkit check-wrappers
+```
+
+</details>
+
+<!-- cli:end -->
 
 ## Versions and migration
 
