@@ -346,12 +346,14 @@ One copy-paste example for each command that a script in `Scripts/` forwards to,
 repository root, at the DMDevKit release that `Tools/Package.resolved` pins. Usage, options, output
 and exit statuses are in the
 [command reference on DMDevKit's main branch](https://github.com/nikolay-dementiev/DMDevKit/blob/main/Documentation/CLI.md).
+`devkit <command> --help` prints the usage of a command, and `devkit --json <command> ...` prints its result as one JSON document; the reference describes both.
 
-The examples of `export-coverage` and `count-tests` read the result bundle that this command writes.
-It stops when the bundle already exists.
+The examples of `export-coverage` and `count-tests` read the result bundle that this command writes,
+and the example of `check-warnings` reads its log, which must come from a clean build: a log in
+which nothing was compiled proves nothing. It stops when the bundle already exists.
 
 ```sh
-xcodebuild test -scheme DMAction -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' -enableCodeCoverage YES -resultBundlePath .build/DMAction.xcresult
+mkdir -p .build && xcodebuild test -scheme DMAction -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' -enableCodeCoverage YES -resultBundlePath .build/DMAction.xcresult 2>&1 | tee .build/DMAction.log
 ```
 
 <details>
@@ -431,6 +433,15 @@ swift run --package-path Tools devkit count-tests .build/DMAction.xcresult 'Test
 
 ```sh
 swift run --package-path Tools devkit check-wrappers
+```
+
+</details>
+
+<details>
+<summary><code>devkit check-warnings</code>: fails when a build log holds a warning in a file of the repository</summary>
+
+```sh
+swift run --package-path Tools devkit check-warnings .build/DMAction.log
 ```
 
 </details>
