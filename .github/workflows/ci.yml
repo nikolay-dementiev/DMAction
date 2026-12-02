@@ -347,26 +347,12 @@ jobs:
       # the example's test files must be in the result bundle, run and passed.
       - name: Check the test counts
         run: Scripts/count-tests.sh --label example "$RUNNER_TEMP/example.xcresult" 'Examples/DMActionExample/*Tests/*.swift'
-      # The library's own warnings fail the test job. This step covers the sources of the
-      # example, whose warnings it reads from the build log.
+      # The library's own warnings fail the test job through its compiler flags. This step reads the
+      # build log of the example: a warning in any file of the repository outside .build/ fails it, the
+      # library's Sources included, and every tracked Swift file of the example must show as compiled,
+      # because no warning means something only if the build compiled the files.
       - name: Fail on a warning in the example
-        run: |
-          # No warning means something only if the log shows every source of the example compiled.
-          missing=""
-          while IFS= read -r source; do
-            if ! grep -qE "^SwiftCompile .*/$source( |$)" "$RUNNER_TEMP/example.log"; then
-              missing="$missing $source"
-            fi
-          done < <(git ls-files 'Examples/DMActionExample/*.swift')
-          if [ -n "$missing" ]; then
-            echo "The build log does not show these compiled:$missing"
-            exit 1
-          fi
-          warnings="$(grep -E "/Examples/[^:]*:[0-9]+:[0-9]+: warning:" "$RUNNER_TEMP/example.log" | sort -u || true)"
-          if [ -n "$warnings" ]; then
-            echo "$warnings"
-            exit 1
-          fi
+        run: Scripts/check-warnings.sh "$RUNNER_TEMP/example.log" --expect-compiled 'Examples/DMActionExample/*.swift'
       - name: Find unused imports
         run: Scripts/lint.sh --analyze "$RUNNER_TEMP/example.log"
       - name: Upload the result bundle
