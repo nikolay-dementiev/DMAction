@@ -37,6 +37,14 @@ public struct ExpressionParser: Sendable {
 
     /// Reads `text`. Throws a ``UsageError`` with the column of the first mistake.
     public func parse(_ text: String) throws(UsageError) -> ParsedExpression {
+        do {
+            return try read(text)
+        } catch {
+            throw UsageError(error.message, column: error.column, source: text)
+        }
+    }
+
+    private func read(_ text: String) throws(UsageError) -> ParsedExpression {
         var scanner = Scanner(characters: Array(text))
         scanner.skipBlanks()
         if scanner.atEnd {
