@@ -1,6 +1,15 @@
 {
-  "originHash" : "7cb9bc36c0893a5ea811cb7fe2264b8df18fd0515b456eb4278a3704057e5a59",
+  "originHash" : "43865c90d96dd457d63873a878dd4500ed7f6031c041383bb2e80a2c4d4d6bbc",
   "pins" : [
+    {
+      "identity" : "dmcore",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nikolay-dementiev/DMCore.git",
+      "state" : {
+        "revision" : "4e1fefb11b3b77c33116ce81005bee7e9e91a4c1",
+        "version" : "1.0.0"
+      }
+    },
     {
       "identity" : "dmdevkit",
       "kind" : "remoteSourceControl",
