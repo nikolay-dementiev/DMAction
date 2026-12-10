@@ -446,6 +446,73 @@ swift run --package-path Tools devkit check-warnings .build/DMAction.log
 
 </details>
 
+<details>
+<summary><code>dmaction run</code>: runs an action of the library from a terminal and shows what the library did</summary>
+
+The command runs the library at the commit that is checked out, not a release. Its reference is
+[Documentation/CLI.md](Documentation/CLI.md).
+
+<!-- cli:run -->
+```sh
+swift run --quiet --package-path Tools dmaction run 'a.retry(1).fallbackTo(b)' --producer a=fail --producer b=ok:cached
+swift run --quiet --package-path Tools dmaction --json run 'a.retry(1).fallbackTo(b)' --producer a=fail --producer b=ok:cached
+```
+
+```json
+{
+  "schema": 2,
+  "tool": {
+    "name": "dmaction",
+    "version": "0.1.0"
+  },
+  "command": "run",
+  "arguments": [
+    "a.retry(1).fallbackTo(b)",
+    "--producer",
+    "a=fail",
+    "--producer",
+    "b=ok:cached"
+  ],
+  "status": "ok",
+  "exit": 0,
+  "result": {
+    "mode": "call",
+    "outcome": "success",
+    "value": "cached",
+    "error": null,
+    "attemptCount": 2,
+    "deliveries": 1,
+    "deliveredOnCallingThread": true,
+    "calls": [
+      {
+        "producer": "a",
+        "call": 1,
+        "played": "fail",
+        "completions": 1
+      },
+      {
+        "producer": "a",
+        "call": 2,
+        "played": "fail",
+        "completions": 1
+      },
+      {
+        "producer": "b",
+        "call": 1,
+        "played": "ok",
+        "completions": 1
+      }
+    ],
+    "callsTotal": 3,
+    "expectations": []
+  },
+  "text": "success \"cached\", attempt label 2, delivered once, on the calling thread\ncalls: a#1 fail, a#2 fail, b#1 ok\n",
+  "error": null
+}
+```
+
+</details>
+
 <!-- cli:end -->
 
 ## Versions and migration
