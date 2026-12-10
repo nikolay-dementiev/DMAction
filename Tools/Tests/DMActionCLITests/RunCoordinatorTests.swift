@@ -46,26 +46,32 @@ final class RunCoordinatorTests: XCTestCase {
 
     func test_run_labelTable_matchesTheDocumentedRows() throws {
         // Each case: the expression, the producers, the label that the documentation gives for that success.
-        let rows: [(String, [String], UInt)] = [
-            ("a", ["a=ok"], 0),
-            ("a.retry(2)", ["a=ok"], 0),
-            ("a.retry(2)", ["a=fail,ok"], 1),
-            ("a.retry(2)", ["a=fail,fail,ok"], 2),
-            ("a.fallbackTo(b)", ["a=ok", "b=ok"], 0),
-            ("a.fallbackTo(b)", ["a=fail", "b=ok"], 1),
-            ("a.retry(1).fallbackTo(b)", ["a=ok", "b=ok"], 0),
-            ("a.retry(1).fallbackTo(b)", ["a=fail,ok", "b=fail"], 1),
-            ("a.retry(1).fallbackTo(b)", ["a=fail", "b=ok"], 2),
-            ("a.fallbackTo(b.retry(2))", ["a=ok", "b=fail"], 0),
-            ("a.fallbackTo(b.retry(2))", ["a=fail", "b=ok"], 1),
-            ("a.fallbackTo(b.retry(2))", ["a=fail", "b=fail,ok"], 2),
-            ("a.fallbackTo(b.retry(2))", ["a=fail", "b=fail,fail,ok"], 3),
-            ("a.fallbackTo(b).retry(1)", ["a=ok", "b=fail"], 0),
-            ("a.fallbackTo(b).retry(1)", ["a=fail", "b=ok"], 1),
-            ("a.fallbackTo(b).retry(1)", ["a=fail,ok", "b=fail"], 2),
-            ("a.fallbackTo(b).retry(1)", ["a=fail", "b=fail,ok"], 3),
+        struct Row {
+            let expression: String
+            let producers: [String]
+            let label: UInt
+        }
+        let rows = [
+            Row(expression: "a", producers: ["a=ok"], label: 0),
+            Row(expression: "a.retry(2)", producers: ["a=ok"], label: 0),
+            Row(expression: "a.retry(2)", producers: ["a=fail,ok"], label: 1),
+            Row(expression: "a.retry(2)", producers: ["a=fail,fail,ok"], label: 2),
+            Row(expression: "a.fallbackTo(b)", producers: ["a=ok", "b=ok"], label: 0),
+            Row(expression: "a.fallbackTo(b)", producers: ["a=fail", "b=ok"], label: 1),
+            Row(expression: "a.retry(1).fallbackTo(b)", producers: ["a=ok", "b=ok"], label: 0),
+            Row(expression: "a.retry(1).fallbackTo(b)", producers: ["a=fail,ok", "b=fail"], label: 1),
+            Row(expression: "a.retry(1).fallbackTo(b)", producers: ["a=fail", "b=ok"], label: 2),
+            Row(expression: "a.fallbackTo(b.retry(2))", producers: ["a=ok", "b=fail"], label: 0),
+            Row(expression: "a.fallbackTo(b.retry(2))", producers: ["a=fail", "b=ok"], label: 1),
+            Row(expression: "a.fallbackTo(b.retry(2))", producers: ["a=fail", "b=fail,ok"], label: 2),
+            Row(expression: "a.fallbackTo(b.retry(2))", producers: ["a=fail", "b=fail,fail,ok"], label: 3),
+            Row(expression: "a.fallbackTo(b).retry(1)", producers: ["a=ok", "b=fail"], label: 0),
+            Row(expression: "a.fallbackTo(b).retry(1)", producers: ["a=fail", "b=ok"], label: 1),
+            Row(expression: "a.fallbackTo(b).retry(1)", producers: ["a=fail,ok", "b=fail"], label: 2),
+            Row(expression: "a.fallbackTo(b).retry(1)", producers: ["a=fail", "b=fail,ok"], label: 3)
         ]
-        for (text, producers, label) in rows {
+        for row in rows {
+            let (text, producers, label) = (row.expression, row.producers, row.label)
             let result = try run(text, producers)
             XCTAssertEqual(result.outcome, .success, "\(text) with \(producers) delivers a success")
             XCTAssertEqual(result.attemptCount, label, "\(text) with \(producers) has the documented label")
@@ -114,7 +120,8 @@ final class RunCoordinatorTests: XCTestCase {
     // MARK: - Threads
 
     func test_run_ok_isDeliveredOnTheCallingThread() throws {
-        XCTAssertEqual(try run("a", ["a=ok"], real: true).deliveredOnCallingThread, true, "a producer that completes during its call")
+        XCTAssertEqual(try run("a", ["a=ok"], real: true).deliveredOnCallingThread, true,
+            "a producer that completes during its call")
     }
 
     func test_run_later_isDeliveredOnAnotherThread() throws {
@@ -126,7 +133,8 @@ final class RunCoordinatorTests: XCTestCase {
     func test_run_laterAfterALaterFailure_isNeverOnAThreadThatCouldBeTakenForTheCallingOne() throws {
         let result = try run("a.retry(1)", ["a=later:fail,later:ok"], real: true)
         XCTAssertEqual(result.attemptCount, 1, "the second attempt succeeded")
-        XCTAssertEqual(result.deliveredOnCallingThread, false, "the thread of the first attempt may be gone, but its identity is not reused")
+        XCTAssertEqual(result.deliveredOnCallingThread, false,
+            "the thread of the first attempt may be gone, but its identity is not reused")
     }
 
     // MARK: - Bounds

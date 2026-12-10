@@ -26,7 +26,8 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(parse("ok")?.entries, [ScriptEntry(kind: .ok, text: nil)], "ok alone has no text")
         XCTAssertEqual(parse("ok:cached")?.entries, [ScriptEntry(kind: .ok, text: "cached")], "ok keeps its text")
         XCTAssertEqual(parse("fail:boom")?.entries, [ScriptEntry(kind: .fail, text: "boom")], "fail keeps its text")
-        XCTAssertEqual(parse("ok:a:b=c")?.entries, [ScriptEntry(kind: .ok, text: "a:b=c")], "the text is everything after the first colon")
+        XCTAssertEqual(parse("ok:a:b=c")?.entries, [ScriptEntry(kind: .ok, text: "a:b=c")],
+            "the text is everything after the first colon")
     }
 
     func test_parse_later_defaultsToASuccessAndTakesAnOutcomeAndText() {
@@ -59,8 +60,10 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(script.entry(forCall: 1), ScriptEntry(kind: .fail, text: nil), "call 1 plays the first entry")
         XCTAssertEqual(script.entry(forCall: 2), ScriptEntry(kind: .fail, text: "two"), "call 2 plays the second entry")
         XCTAssertEqual(script.entry(forCall: 3), ScriptEntry(kind: .ok, text: nil), "call 3 plays the last entry")
-        XCTAssertEqual(script.entry(forCall: 4), ScriptEntry(kind: .ok, text: nil), "the last entry repeats at the call after it, not the first")
-        XCTAssertEqual(script.entry(forCall: 99), ScriptEntry(kind: .ok, text: nil), "the last entry repeats for every later call")
+        XCTAssertEqual(script.entry(forCall: 4), ScriptEntry(kind: .ok, text: nil),
+            "the last entry repeats at the call after it, not the first")
+        XCTAssertEqual(script.entry(forCall: 99), ScriptEntry(kind: .ok, text: nil),
+            "the last entry repeats for every later call")
     }
 
     func test_entry_playedAndDefaults_followTheDocumentedNames() {

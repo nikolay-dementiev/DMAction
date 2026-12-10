@@ -10,16 +10,20 @@ final class HelpCatalogTests: XCTestCase {
         XCTAssertEqual(object["schema"] as? Int, 2, "the schema of the family")
         XCTAssertEqual(commands.map { $0["name"] as? String }, ["run"], "one command")
         XCTAssertNil(commands.first?["interpreter"], "a Swift command has no interpreter key")
-        XCTAssertEqual(commands.first?["help"] as? String, HelpCatalog.runHelp, "the help of the command is the text of run --help")
+        XCTAssertEqual(commands.first?["help"] as? String, HelpCatalog.runHelp,
+            "the help of the command is the text of run --help")
         XCTAssertEqual((object["tool"] as? [String: String])?["name"], "dmaction", "the tool names itself")
     }
 
     func test_runHelp_namesTheNotationTheScriptEntriesAndTheExitTable() {
-        for word in [".retry(n)", ".fallbackTo(", "ok[:text]", "later[", "twice", "hold", "--async", "--timeout", "--expect", "128+n"] {
+        for word in [".retry(n)", ".fallbackTo(", "ok[:text]", "later[", "twice", "hold", "--async", "--timeout", "--expect",
+            "128+n"] {
             XCTAssertTrue(HelpCatalog.runHelp.contains(word), "run --help mentions \(word)")
         }
-        XCTAssertTrue(HelpCatalog.runHelp.contains("completes from another thread"), "later is described by the thread, not by the order")
-        XCTAssertFalse(HelpCatalog.runHelp.contains("returns first"), "the order of a later completion is not something dmaction can prove")
+        XCTAssertTrue(HelpCatalog.runHelp.contains("completes from another thread"),
+            "later is described by the thread, not by the order")
+        XCTAssertFalse(HelpCatalog.runHelp.contains("returns first"),
+            "the order of a later completion is not something dmaction can prove")
     }
 
     func test_overview_saysThatASignalPrintsNoDocument() {

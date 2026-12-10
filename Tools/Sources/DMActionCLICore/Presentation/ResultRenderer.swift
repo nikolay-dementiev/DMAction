@@ -89,7 +89,7 @@ public enum ResultRenderer {
             "\"deliveredOnCallingThread\":\(result.deliveredOnCallingThread.map { "\($0)" } ?? "null")",
             "\"calls\":[\(calls.joined(separator: ","))]",
             "\"callsTotal\":\(result.callsTotal)",
-            "\"expectations\":[\(checks.joined(separator: ","))]",
+            "\"expectations\":[\(checks.joined(separator: ","))]"
         ]
         return "{\(fields.joined(separator: ","))}"
     }

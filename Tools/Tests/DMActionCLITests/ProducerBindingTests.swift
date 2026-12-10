@@ -25,7 +25,8 @@ final class ProducerBindingTests: XCTestCase {
         XCTAssertEqual(usage { _ = try ProducerBinding.parse("=ok") }, shape, "no name")
         XCTAssertEqual(usage { _ = try ProducerBinding.parse("a=") }, shape, "no script")
         XCTAssertEqual(
-            usage { _ = try ProducerBinding.parse("1a=ok") }, UsageError("'1a' is not a producer name"), "a name starts with a letter")
+            usage { _ = try ProducerBinding.parse("1a=ok") }, UsageError("'1a' is not a producer name"),
+                "a name starts with a letter")
     }
 
     // MARK: - The bindings against an expression

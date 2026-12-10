@@ -22,7 +22,8 @@ final class ExpressionParserTests: XCTestCase {
             _ = try makeSUT().parse(text)
             XCTFail("\(text.prefix(40)) should not parse", file: file, line: line)
         } catch {
-            XCTAssertEqual(error, UsageError(message, column: column), "the error of '\(text.prefix(40))'", file: file, line: line)
+            XCTAssertEqual(error, UsageError(message, column: column),
+                "the error of '\(text.prefix(40))'", file: file, line: line)
         }
     }
 
@@ -38,14 +39,15 @@ final class ExpressionParserTests: XCTestCase {
     }
 
     func test_parse_methodsApplyLeftToRight() {
-        let a = ActionExpression.producer("a")
-        let b = ActionExpression.producer("b")
+        let first = ActionExpression.producer("a")
+        let second = ActionExpression.producer("b")
         XCTAssertEqual(
-            parse("a.retry(1).fallbackTo(b)"), .fallback(.retry(a, count: 1), to: b), "retry binds the receiver a")
+            parse("a.retry(1).fallbackTo(b)"), .fallback(.retry(first, count: 1), to: second), "retry binds the receiver a")
         XCTAssertEqual(
-            parse("a.fallbackTo(b.retry(2))"), .fallback(a, to: .retry(b, count: 2)), "the argument holds its own retry")
+            parse("a.fallbackTo(b.retry(2))"), .fallback(first, to: .retry(second, count: 2)), "the argument holds its own retry")
         XCTAssertEqual(
-            parse("a.fallbackTo(b).retry(1)"), .retry(.fallback(a, to: b), count: 1), "retry applies to the whole fallback")
+            parse("a.fallbackTo(b).retry(1)"), .retry(.fallback(first, to: second), count: 1),
+            "retry applies to the whole fallback")
     }
 
     func test_parse_count_acceptsZeroAndTheLargestUInt() {

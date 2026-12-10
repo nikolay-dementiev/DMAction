@@ -9,7 +9,7 @@ final class ResultRendererTests: XCTestCase {
         calls: [
             CallRecord(producer: "a", call: 1, played: "fail", completions: 1),
             CallRecord(producer: "a", call: 2, played: "fail", completions: 1),
-            CallRecord(producer: "b", call: 1, played: "ok", completions: 1),
+            CallRecord(producer: "b", call: 1, played: "ok", completions: 1)
         ],
         callsTotal: 3)
 

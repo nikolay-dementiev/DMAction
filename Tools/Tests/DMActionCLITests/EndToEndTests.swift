@@ -14,15 +14,21 @@ final class EndToEndTests: XCTestCase {
     // MARK: - The labels of RunningActions.md
 
     func test_run_theSixRowsOfTheLabelTable_giveTheirDocumentedLabels() throws {
-        let rows: [(String, [String], Int)] = [
-            ("a", ["a=ok"], 0),
-            ("a.retry(2)", ["a=fail,fail,ok"], 2),
-            ("a.fallbackTo(b)", ["a=fail", "b=ok"], 1),
-            ("a.retry(1).fallbackTo(b)", ["a=fail", "b=ok"], 2),
-            ("a.fallbackTo(b.retry(2))", ["a=fail", "b=fail,fail,ok"], 3),
-            ("a.fallbackTo(b).retry(1)", ["a=fail", "b=fail,ok"], 3),
+        struct Row {
+            let expression: String
+            let producers: [String]
+            let label: Int
+        }
+        let rows = [
+            Row(expression: "a", producers: ["a=ok"], label: 0),
+            Row(expression: "a.retry(2)", producers: ["a=fail,fail,ok"], label: 2),
+            Row(expression: "a.fallbackTo(b)", producers: ["a=fail", "b=ok"], label: 1),
+            Row(expression: "a.retry(1).fallbackTo(b)", producers: ["a=fail", "b=ok"], label: 2),
+            Row(expression: "a.fallbackTo(b.retry(2))", producers: ["a=fail", "b=fail,fail,ok"], label: 3),
+            Row(expression: "a.fallbackTo(b).retry(1)", producers: ["a=fail", "b=fail,ok"], label: 3)
         ]
-        for (expression, producers, label) in rows {
+        for row in rows {
+            let (expression, producers, label) = (row.expression, row.producers, row.label)
             let bindings = producers.flatMap { ["--producer", $0] }
             let (run, result) = try json([expression] + bindings + patient)
             XCTAssertEqual(run.status, 0, "\(expression) ends 0")
@@ -98,7 +104,7 @@ final class EndToEndTests: XCTestCase {
         let lines: [[String]] = [
             ["--json", "--help"], ["--help", "--json"], ["run", "--help", "--json"], ["--version", "--json"], ["--json"],
             ["--json", "nothing"], ["--json", "run"], ["--json", "run", "a", "--producer", "a=ok", "--timeout", "30"],
-            ["--json", "run", "a", "--producer", "a=ok", "--expect", "outcome=failure", "--timeout", "30"],
+            ["--json", "run", "a", "--producer", "a=ok", "--expect", "outcome=failure", "--timeout", "30"]
         ]
         for line in lines {
             let run = try EndToEnd.run(line)
@@ -106,7 +112,8 @@ final class EndToEndTests: XCTestCase {
             if document["commands"] != nil {
                 XCTAssertEqual(run.status, 0, "\(line): the catalog is printed by a command that ends 0")
             } else {
-                XCTAssertEqual(document["exit"] as? Int, Int(run.status), "\(line): the exit of the document is the exit of the process")
+                XCTAssertEqual(document["exit"] as? Int, Int(run.status),
+                    "\(line): the exit of the document is the exit of the process")
             }
             XCTAssertEqual(run.err, "", "\(line): JSON mode leaves standard error empty")
         }

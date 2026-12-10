@@ -90,7 +90,8 @@ public struct CommandDispatcher: Sendable {
     private func finish(_ frame: Frame, mistake: UsageError) -> Int32 {
         let message = mistake.column.map { "\(mistake.message) (column \($0))" } ?? mistake.message
         if frame.json {
-            emit(frame, exit: ExitContract.failure, resultJSON: nil, text: "", error: EnvelopeError(kind: .usage, message: message))
+            let error = EnvelopeError(kind: .usage, message: message)
+            emit(frame, exit: ExitContract.failure, resultJSON: nil, text: "", error: error)
         } else {
             var lines = ["dmaction: \(message)"]
             if let expression = mistake.source, let column = mistake.column {

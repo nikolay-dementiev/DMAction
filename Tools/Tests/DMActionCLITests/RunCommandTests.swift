@@ -18,7 +18,7 @@ final class RunCommandTests: XCTestCase {
     func test_parse_everyOption_isRead() throws {
         let command = try parse([
             "a.retry(1).fallbackTo(b)", "--producer", "a=fail", "--producer", "b=ok:cached", "--async", "--timeout", "0.5",
-            "--expect", "outcome=success", "--expect", "attemptCount=2",
+            "--expect", "outcome=success", "--expect", "attemptCount=2"
         ])
         XCTAssertEqual(command.expressionText, "a.retry(1).fallbackTo(b)", "the expression as typed")
         XCTAssertEqual(command.mode, .async, "--async selects runAsync")
@@ -35,7 +35,8 @@ final class RunCommandTests: XCTestCase {
     }
 
     func test_parse_optionsMayComeBeforeTheExpression() throws {
-        XCTAssertEqual(try parse(["--producer", "a=ok", "a"]).expressionText, "a", "the order of options and the expression is free")
+        XCTAssertEqual(try parse(["--producer", "a=ok", "a"]).expressionText, "a",
+            "the order of options and the expression is free")
     }
 
     func test_parse_mistakes_areUsageErrors() {
@@ -43,7 +44,8 @@ final class RunCommandTests: XCTestCase {
         XCTAssertEqual(usage(["a", "b"]), UsageError("run takes one expression"), "a second expression")
         XCTAssertEqual(usage(["a", "--colour"]), UsageError("unknown option '--colour'"), "an unknown option")
         XCTAssertEqual(usage(["a", "--producer"]), UsageError("--producer needs a value"), "a missing value")
-        XCTAssertEqual(usage(["a", "--help"]), UsageError("unknown option '--help'"), "--help is read only before the first argument")
+        XCTAssertEqual(usage(["a", "--help"]), UsageError("unknown option '--help'"),
+            "--help is read only before the first argument")
     }
 
     func test_parse_timeout_mustBeInRange() {

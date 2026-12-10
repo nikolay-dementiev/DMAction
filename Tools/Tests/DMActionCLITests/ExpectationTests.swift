@@ -63,7 +63,8 @@ final class ExpectationTests: XCTestCase {
         let keys = "outcome value attemptCount deliveries deliveredOnCallingThread"
         XCTAssertEqual(usage("outcome"), UsageError("--expect takes <key>=<value>"), "no equals sign")
         XCTAssertEqual(usage("colour=red"), UsageError("unknown --expect key 'colour'; keys are \(keys)"), "an unknown key")
-        XCTAssertEqual(usage("outcome=done"), UsageError("--expect outcome takes success, failure or stalled"), "an unknown outcome")
+        XCTAssertEqual(usage("outcome=done"), UsageError("--expect outcome takes success, failure or stalled"),
+            "an unknown outcome")
         XCTAssertEqual(usage("deliveries=x"), UsageError("--expect deliveries takes a number"), "deliveries is a number")
         XCTAssertEqual(usage("deliveries=-1"), UsageError("--expect deliveries takes a number"), "and not a negative one")
         XCTAssertEqual(usage("attemptCount=x"), UsageError("--expect attemptCount takes a number or null"), "a label or null")

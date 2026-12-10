@@ -40,7 +40,8 @@ final class CommandDispatcherTests: XCTestCase {
     func test_run_text_printsTheFactsOnStandardOutput() {
         let run = dispatch(["run"] + cached)
         XCTAssertEqual(run.status, 0, "a run that was shown ends 0")
-        XCTAssertTrue(run.out.hasPrefix("success \"cached\", attempt label 2, delivered once, on the calling thread\n"), "the sentence")
+        XCTAssertTrue(run.out.hasPrefix("success \"cached\", attempt label 2, delivered once, on the calling thread\n"),
+            "the sentence")
         XCTAssertEqual(run.err, "", "nothing on standard error")
     }
 
@@ -72,7 +73,8 @@ final class CommandDispatcherTests: XCTestCase {
 
     func test_run_aFailedOrStalledRunWithEveryExpectationHeld_endsZero() {
         XCTAssertEqual(
-            dispatch(["run", "a", "--producer", "a=fail", "--expect", "outcome=failure", "--expect", "attemptCount=null"]).status, 0,
+            dispatch(["run", "a", "--producer", "a=fail", "--expect", "outcome=failure", "--expect",
+                "attemptCount=null"]).status, 0,
             "a failed run is a result")
         XCTAssertEqual(
             dispatch(["run", "a", "--producer", "a=hold", "--timeout", "0.05", "--expect", "outcome=stalled"]).status, 0,
@@ -86,13 +88,14 @@ final class CommandDispatcherTests: XCTestCase {
         XCTAssertEqual(run.status, 2, "usage ends 2")
         XCTAssertEqual(run.out, "", "nothing on standard output without --json")
         XCTAssertEqual(
-            run.err, "dmaction: missing ')' (column 15)\n  a.fallbackTo(b\n                ^\n", "the message, the text and a caret under the column")
+            run.err, "dmaction: missing ')' (column 15)\n  a.fallbackTo(b\n                ^\n",
+                "the message, the text and a caret under the column")
     }
 
     func test_usage_json_isOneDocumentWithKindUsage() throws {
         for line in [
             ["--json", "run", "a."], ["--json", "run"], ["--json", "frobnicate"], ["--json"], ["--json", "--version"],
-            ["run", "--json", "a", "--timeout", "0"],
+            ["run", "--json", "a", "--timeout", "0"]
         ] {
             let run = dispatch(line)
             let object = try document(run)

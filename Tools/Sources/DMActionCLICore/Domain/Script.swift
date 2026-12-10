@@ -50,10 +50,6 @@ public struct Script: Equatable, Sendable {
     /// The entries, never empty.
     public let entries: [ScriptEntry]
 
-    init(entries: [ScriptEntry]) {
-        self.entries = entries
-    }
-
     /// The entry that the call number `call` plays, counted from 1.
     public func entry(forCall call: Int) -> ScriptEntry {
         entries[min(max(call, 1), entries.count) - 1]
@@ -80,13 +76,8 @@ public struct Script: Equatable, Sendable {
         case "fail":
             return ScriptEntry(kind: .fail, text: rest)
         case "later":
-            guard let rest else { return ScriptEntry(kind: .laterOK, text: nil) }
-            let (mode, laterText) = split(rest)
-            switch mode {
-            case "ok": return ScriptEntry(kind: .laterOK, text: laterText)
-            case "fail": return ScriptEntry(kind: .laterFail, text: laterText)
-            default: throw unknown
-            }
+            guard let kind = laterEntry(rest) else { throw unknown }
+            return kind
         case "twice", "hold":
             guard rest == nil else {
                 throw UsageError("'\(word)' takes no text in '\(producer)'")
@@ -94,6 +85,17 @@ public struct Script: Equatable, Sendable {
             return ScriptEntry(kind: word == "twice" ? .twice : .hold, text: nil)
         default:
             throw unknown
+        }
+    }
+
+    /// `later`, `later:ok[:text]` or `later:fail[:text]`, or nil for anything else behind `later`.
+    private static func laterEntry(_ rest: String?) -> ScriptEntry? {
+        guard let rest else { return ScriptEntry(kind: .laterOK, text: nil) }
+        let (mode, text) = split(rest)
+        switch mode {
+        case "ok": return ScriptEntry(kind: .laterOK, text: text)
+        case "fail": return ScriptEntry(kind: .laterFail, text: text)
+        default: return nil
         }
     }
 

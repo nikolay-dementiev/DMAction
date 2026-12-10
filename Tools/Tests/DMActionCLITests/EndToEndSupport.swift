@@ -19,7 +19,8 @@ struct ProcessRun {
 
     /// The `result` object of the envelope.
     func result(file: StaticString = #filePath, line: UInt = #line) throws -> [String: Any] {
-        try XCTUnwrap(try document(file: file, line: line)["result"] as? [String: Any], "the result object", file: file, line: line)
+        try XCTUnwrap(try document(file: file, line: line)["result"] as? [String: Any],
+            "the result object", file: file, line: line)
     }
 }
 
@@ -63,8 +64,8 @@ enum EndToEnd {
         try process.run()
         process.waitUntilExit()
         guardItem.cancel()
-        let out = String(decoding: try Data(contentsOf: outURL), as: UTF8.self)
-        let err = String(decoding: try Data(contentsOf: errURL), as: UTF8.self)
+        let out = try XCTUnwrap(String(bytes: try Data(contentsOf: outURL), encoding: .utf8), "standard output is UTF-8")
+        let err = try XCTUnwrap(String(bytes: try Data(contentsOf: errURL), encoding: .utf8), "standard error is UTF-8")
         XCTAssertFalse(killed.value, "the run ended by itself, not by the guard", file: file, line: line)
         return ProcessRun(status: process.terminationStatus, out: out, err: err, killedByGuard: killed.value)
     }
