@@ -10,5 +10,5 @@
 # off standard error. devkit check-wrappers checks this script as well as the others.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT" || exit 70
+cd "$ROOT" || exit 2
 exec swift run --quiet --package-path Tools devkit check-wrappers "$@"
