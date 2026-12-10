@@ -414,6 +414,9 @@ jobs:
       # as errors there. SwiftPM drops the flag for a dependency that it takes by URL.
       - name: Test with the Thread Sanitizer
         run: swift test --sanitize=thread -Xswiftc -warnings-as-errors
+      # The command line of Tools/ runs the library too, and its end-to-end tests run the sanitized binary.
+      - name: Test the command line with the Thread Sanitizer
+        run: swift test --package-path Tools --sanitize=thread -Xswiftc -warnings-as-errors
 
   consumer:
     needs: changes
