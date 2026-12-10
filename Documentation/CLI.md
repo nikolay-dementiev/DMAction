@@ -16,7 +16,7 @@ dmaction --version [--json]
 
 `--json` and `--help` are read before the command and at the start of its arguments, in any order; `--` ends them and is
 consumed. `--version` is read only as the first argument. With `--json`, standard output holds one JSON document on one
-line, on every path, usage errors included: the envelope of schema 2 of DMDevKit, with `tool` `{"name": "dmaction",
+line, on every path that read `--json`, usage errors included (put `--json` before the expression, as in the grammar above): the envelope of schema 2 of DMDevKit, with `tool` `{"name": "dmaction",
 "version": ...}`. `version` is the release of the tool, not of the library. `dmaction --help --json` prints the catalog.
 
 A run ended by a signal prints no document and ends with 128 + n, the status that the shell gives the caller.
@@ -63,7 +63,7 @@ of an async run or the value of a stalled run, is `null` and does not match a va
 
 **Result.** With `--json` the `result` of the envelope holds `mode`, `outcome`, `value`, `error`, `attemptCount`, `deliveries`,
 `deliveredOnCallingThread`, `calls` (the first 1000 calls: `producer`, `call`, `played`, `completions`), `callsTotal` and
-`expectations` (`key`, `expected`, `actual`, `held`). `deliveries` counts the calls of the consumer's completion, so a producer
+`expectations` (`key`, `expected`, `actual`, `held`). `deliveries` counts the calls of the consumer's completion up to the moment the first delivery has arrived and the call has returned (a later one is not counted), so a producer
 that completes twice shows `completions` 2 and `deliveries` 1. `deliveredOnCallingThread` is `null` in async mode.
 
 **Exit status.**

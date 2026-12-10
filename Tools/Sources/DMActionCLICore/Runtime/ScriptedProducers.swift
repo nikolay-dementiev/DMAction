@@ -15,8 +15,9 @@ struct ScriptedProducers: Sendable {
     typealias Completion = (Result<any Copyable, any Error>) -> Void
 
     func action(for name: String) -> (@escaping Completion) -> Void {
-        // A name that the call did not bind cannot reach here through RunRequest, which checks the bindings against the
-        // expression. Holding is the safe answer to a mistake of the caller of this type.
+        // The command checks the bindings against the expression (ProducerBindings), so a name that is not bound does not
+        // reach here from the command line. RunRequest itself does not check; holding is the safe answer to a caller that
+        // builds one by hand.
         let script = bindings.script(for: name) ?? Script(entries: [ScriptEntry(kind: .hold, text: nil)])
         let record = record
         let threads = threads
