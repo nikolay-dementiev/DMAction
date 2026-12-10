@@ -1,4 +1,5 @@
 import DMActionCLICore
+import Dispatch
 import XCTest
 
 /// Runs the body on the calling thread, so a run that completes during its producers is finished when `start` returns.
@@ -8,9 +9,26 @@ private struct InlineThreadStarter: ThreadStarter {
     }
 }
 
+/// Real threads, with a way to ask whether every one of them has ended.
+private final class TrackingThreadStarter: ThreadStarter {
+    private let group = DispatchGroup()
+
+    func start(_ body: @escaping @Sendable () -> Void) {
+        group.enter()
+        LiveThreadStarter().start { [group] in
+            body()
+            group.leave()
+        }
+    }
+
+    func allEnded(within seconds: Double) -> Bool {
+        group.wait(timeout: .now() + seconds) == .success
+    }
+}
+
 final class RunCoordinatorTests: XCTestCase {
-    private func makeSUT(real: Bool = false) -> RunCoordinator {
-        let threads: any ThreadStarter = real ? LiveThreadStarter() : InlineThreadStarter()
+    private func makeSUT(real: Bool = false, threads tracking: (any ThreadStarter)? = nil) -> RunCoordinator {
+        let threads: any ThreadStarter = tracking ?? (real ? LiveThreadStarter() : InlineThreadStarter())
         return RunCoordinator(threads: threads, identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory())
     }
 
@@ -118,6 +136,16 @@ final class RunCoordinatorTests: XCTestCase {
         XCTAssertEqual(result.outcome, .stalled, "the deadline ended a run that would take longer than the machine lives")
         XCTAssertEqual(result.calls.count, RunRecordLimit.calls, "the list keeps its first calls and no more")
         XCTAssertGreaterThan(result.callsTotal, RunRecordLimit.calls, "the counter goes on after the list is full")
+    }
+
+    func test_run_hugeRetry_theWorkerThreadEndsOnceTheDeadlinePassed() throws {
+        let starter = TrackingThreadStarter()
+        let parsed = try ExpressionParser().parse("a.retry(18446744073709551615)")
+        let bindings = try ProducerBindings(bindings: [ProducerBinding.parse("a=fail")], for: parsed)
+        let request = RunRequest(expression: parsed.expression, bindings: bindings, mode: .call, timeoutSeconds: 0.2)
+        _ = makeSUT(threads: starter).run(request)
+        XCTAssertTrue(
+            starter.allEnded(within: 10), "after the deadline each producer call holds, so the chain ends and the thread returns")
     }
 
     // MARK: - runAsync
