@@ -453,33 +453,14 @@ jobs:
         run: Scripts/check-api.sh
       # What the pull request removes, changes or adds in the baseline, for the reviewer. The
       # comparison above is the one that fails; this step fails only when it cannot compare. The
-      # text is indented as a code block: a line of a fork's baseline could close a fence.
+      # command indents the text as a code block: a line of a fork's baseline could close a fence.
       - name: Write the interface delta against the base to the job summary
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          status=0
-          Scripts/check-api.sh --since "$BASE_SHA" > "$RUNNER_TEMP/delta.txt" 2>&1 || status=$?
-          {
-            echo "### Public interface against the base of the pull request"
-            echo
-            sed 's/^/    /' "$RUNNER_TEMP/delta.txt"
-          } >> "$GITHUB_STEP_SUMMARY"
-          case "$status" in
-            0 | 3 | 4) ;;
-            1)
-              if ! grep -q '^Removed or changed' "$RUNNER_TEMP/delta.txt"; then
-                cat "$RUNNER_TEMP/delta.txt" >&2
-                exit 1
-              fi
-              ;;
-            *)
-              cat "$RUNNER_TEMP/delta.txt" >&2
-              exit "$status"
-              ;;
-          esac
+          Scripts/check-api.sh --since "$BASE_SHA" --summary >> "$GITHUB_STEP_SUMMARY"
       # What swift-api-digester finds against the last release, for the reviewer. It blocks at the
       # release (Scripts/check-release.sh), not here: a break is information on a pull request, and
       # this step fails only when it cannot compare. The baseline is the newest dated heading of the
