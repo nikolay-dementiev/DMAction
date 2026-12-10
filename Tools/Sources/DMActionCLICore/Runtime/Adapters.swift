@@ -86,3 +86,29 @@ private final class SemaphoreWaiter: Waiter {
         semaphore.wait(timeout: .now() + timeoutSeconds) == .success
     }
 }
+
+/// Standard output and standard error of the process.
+public struct StandardStreams: OutputSink {
+    /// Creates the streams.
+    public init() {}
+
+    /// Writes to standard output.
+    public func standardOutput(_ text: String) {
+        write(text, to: stdout)
+    }
+
+    /// Writes to standard error.
+    public func standardError(_ text: String) {
+        write(text, to: stderr)
+    }
+
+    private func write(_ text: String, to stream: UnsafeMutablePointer<FILE>) {
+        guard fputs(text, stream) != EOF, fflush(stream) == 0 else {
+            // The stream is closed or full. Standard error is the one other place to say so.
+            if stream != stderr {
+                fputs("dmaction: could not write to standard output\n", stderr)
+            }
+            return
+        }
+    }
+}
