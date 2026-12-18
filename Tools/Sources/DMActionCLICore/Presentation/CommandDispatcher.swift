@@ -57,33 +57,25 @@ public struct CommandDispatcher: Sendable {
         let text = ResultRenderer.text(result, expectations: outcomes)
         if frame.json {
             let resultJSON = ResultRenderer.json(result, expectations: outcomes)
-            emit(frame, exit: exit, resultJSON: resultJSON, text: text, error: nil)
-        } else {
-            _ = output.standardOutput(text)
+            return emit(frame, exit: exit, resultJSON: resultJSON, text: text, error: nil)
         }
-        return exit
+        return printed(text, status: exit)
     }
 
     private func version(_ frame: Frame) -> Int32 {
         if frame.json {
-            emit(frame, exit: ExitContract.success, resultJSON: "{\"version\":\"\(ToolVersion.current)\"}", text: "", error: nil)
-        } else {
-            _ = output.standardOutput("\(ToolVersion.current)\n")
+            return emit(
+                frame, exit: ExitContract.success, resultJSON: "{\"version\":\"\(ToolVersion.current)\"}", text: "", error: nil)
         }
-        return ExitContract.success
+        return printed("\(ToolVersion.current)\n", status: ExitContract.success)
     }
 
     private func help(_ frame: Frame, text: String, catalog: String?) -> Int32 {
-        if frame.json {
-            if let catalog {
-                _ = output.standardOutput(catalog + "\n")
-            } else {
-                emit(frame, exit: ExitContract.success, resultJSON: nil, text: text, error: nil)
-            }
-        } else {
-            _ = output.standardOutput(text)
+        guard frame.json else { return printed(text, status: ExitContract.success) }
+        if let catalog {
+            return printed(catalog + "\n", status: ExitContract.success)
         }
-        return ExitContract.success
+        return emit(frame, exit: ExitContract.success, resultJSON: nil, text: text, error: nil)
     }
 
     /// A mistake of the call: one document in JSON mode, one line on standard error otherwise. Status 2.
@@ -91,23 +83,30 @@ public struct CommandDispatcher: Sendable {
         let message = mistake.column.map { "\(mistake.message) (column \($0))" } ?? mistake.message
         if frame.json {
             let error = EnvelopeError(kind: .usage, message: message)
-            emit(frame, exit: ExitContract.failure, resultJSON: nil, text: "", error: error)
-        } else {
-            var lines = ["dmaction: \(message)"]
-            if let expression = mistake.source, let column = mistake.column {
-                lines.append("  \(expression)")
-                lines.append("  " + String(repeating: " ", count: max(column - 1, 0)) + "^")
-            }
-            output.standardError(lines.joined(separator: "\n") + "\n")
+            return emit(frame, exit: ExitContract.failure, resultJSON: nil, text: "", error: error)
         }
+        var lines = ["dmaction: \(message)"]
+        if let expression = mistake.source, let column = mistake.column {
+            lines.append("  \(expression)")
+            lines.append("  " + String(repeating: " ", count: max(column - 1, 0)) + "^")
+        }
+        output.standardError(lines.joined(separator: "\n") + "\n")
         return ExitContract.failure
     }
 
-    private func emit(_ frame: Frame, exit: Int32, resultJSON: String?, text: String, error: EnvelopeError?) {
+    /// Writes `text` on standard output. The status of the command stands only when the text got there: a caller that
+    /// reads status 0 or 1 takes the answer as delivered, so a lost one ends 2.
+    private func printed(_ text: String, status: Int32) -> Int32 {
+        output.standardOutput(text) ? status : ExitContract.failure
+    }
+
+    private func emit(
+        _ frame: Frame, exit: Int32, resultJSON: String?, text: String, error: EnvelopeError?
+    ) -> Int32 {
         let envelope = Envelope(
             tool: HelpCatalog.tool, command: frame.command, arguments: frame.arguments,
             status: EnvelopeStatus(exit: exit), exit: exit, resultJSON: resultJSON, text: text, error: error)
-        _ = output.standardOutput(EnvelopeEncoder.encode(envelope) + "\n")
+        return printed(EnvelopeEncoder.encode(envelope) + "\n", status: exit)
     }
 }
 
