@@ -5,9 +5,14 @@ import os
 
 private final class SpyOutput: OutputSink {
     private let captured = OSAllocatedUnfairLock(initialState: (out: "", err: ""))
+    private let writesSucceed: Bool
+    init(writesSucceed: Bool = true) { self.writesSucceed = writesSucceed }
     var out: String { captured.withLock { $0.out } }
     var err: String { captured.withLock { $0.err } }
-    func standardOutput(_ text: String) { captured.withLock { $0.out += text } }
+    func standardOutput(_ text: String) -> Bool {
+        captured.withLock { $0.out += text }
+        return writesSucceed
+    }
     func standardError(_ text: String) { captured.withLock { $0.err += text } }
 }
 
@@ -18,8 +23,8 @@ final class CommandDispatcherTests: XCTestCase {
         let err: String
     }
 
-    private func dispatch(_ arguments: [String]) -> Run {
-        let output = SpyOutput()
+    private func dispatch(_ arguments: [String], writesSucceed: Bool = true) -> Run {
+        let output = SpyOutput(writesSucceed: writesSucceed)
         let coordinator = RunCoordinator(
             threads: LiveThreadStarter(), identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory())
         let status = CommandDispatcher(coordinator: coordinator, output: output).run(arguments: arguments)
@@ -34,6 +39,32 @@ final class CommandDispatcherTests: XCTestCase {
     }
 
     private let cached = ["a.retry(1).fallbackTo(b)", "--producer", "a=fail", "--producer", "b=ok:cached"]
+
+    // MARK: - A lost standard output
+
+    func test_everyPathThatPrintsOnStandardOutput_endsTwoWhenTheWriteFails() {
+        let lines: [(String, [String])] = [
+            ("a run, text", ["run"] + cached),
+            ("a run, JSON", ["--json", "run"] + cached),
+            ("a run whose expectation does not hold", ["run"] + cached + ["--expect", "value=nope"]),
+            ("help of the tool", ["--help"]),
+            ("help of run", ["run", "--help"]),
+            ("help of run, JSON", ["--json", "run", "--help"]),
+            ("the catalog", ["--help", "--json"]),
+            ("the version", ["--version"]),
+            ("the version, JSON", ["--version", "--json"]),
+            ("a usage error, JSON", ["--json", "run", "a."])
+        ]
+        for (name, arguments) in lines {
+            let run = dispatch(arguments, writesSucceed: false)
+            XCTAssertEqual(run.status, 2, "\(name): a lost standard output ends 2, not the status of the run")
+        }
+    }
+
+    func test_aRunWhoseOutputWasWritten_keepsItsOwnStatus() {
+        XCTAssertEqual(dispatch(["run"] + cached).status, 0, "written, shown, held: 0")
+        XCTAssertEqual(dispatch(["run"] + cached + ["--expect", "value=nope"]).status, 1, "written, a finding: 1")
+    }
 
     // MARK: - run
 

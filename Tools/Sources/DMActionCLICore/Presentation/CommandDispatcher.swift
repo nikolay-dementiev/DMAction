@@ -3,8 +3,8 @@ import Foundation
 
 /// Where the text of the tool goes.
 public protocol OutputSink: Sendable {
-    /// Writes to standard output.
-    func standardOutput(_ text: String)
+    /// Writes to standard output. It returns false when the text did not get there.
+    func standardOutput(_ text: String) -> Bool
     /// Writes to standard error.
     func standardError(_ text: String)
 }
@@ -59,7 +59,7 @@ public struct CommandDispatcher: Sendable {
             let resultJSON = ResultRenderer.json(result, expectations: outcomes)
             emit(frame, exit: exit, resultJSON: resultJSON, text: text, error: nil)
         } else {
-            output.standardOutput(text)
+            _ = output.standardOutput(text)
         }
         return exit
     }
@@ -68,7 +68,7 @@ public struct CommandDispatcher: Sendable {
         if frame.json {
             emit(frame, exit: ExitContract.success, resultJSON: "{\"version\":\"\(ToolVersion.current)\"}", text: "", error: nil)
         } else {
-            output.standardOutput("\(ToolVersion.current)\n")
+            _ = output.standardOutput("\(ToolVersion.current)\n")
         }
         return ExitContract.success
     }
@@ -76,12 +76,12 @@ public struct CommandDispatcher: Sendable {
     private func help(_ frame: Frame, text: String, catalog: String?) -> Int32 {
         if frame.json {
             if let catalog {
-                output.standardOutput(catalog + "\n")
+                _ = output.standardOutput(catalog + "\n")
             } else {
                 emit(frame, exit: ExitContract.success, resultJSON: nil, text: text, error: nil)
             }
         } else {
-            output.standardOutput(text)
+            _ = output.standardOutput(text)
         }
         return ExitContract.success
     }
@@ -107,7 +107,7 @@ public struct CommandDispatcher: Sendable {
         let envelope = Envelope(
             tool: HelpCatalog.tool, command: frame.command, arguments: frame.arguments,
             status: EnvelopeStatus(exit: exit), exit: exit, resultJSON: resultJSON, text: text, error: error)
-        output.standardOutput(EnvelopeEncoder.encode(envelope) + "\n")
+        _ = output.standardOutput(EnvelopeEncoder.encode(envelope) + "\n")
     }
 }
 

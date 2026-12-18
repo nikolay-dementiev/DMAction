@@ -134,4 +134,15 @@ final class EndToEndTests: XCTestCase {
         XCTAssertEqual(run.status, 2, "the limit of 256 calls ends it as usage")
         XCTAssertTrue(run.err.contains("at most 256 calls"), "and says why")
     }
+
+    // MARK: - A lost standard output
+
+    func test_run_withStandardOutputClosed_endsTwoAndSaysSo() throws {
+        for json in [false, true] {
+            let flags = json ? ["--json"] : []
+            let run = try EndToEnd.run(flags + ["run", "a", "--producer", "a=ok"], closedOutput: true)
+            XCTAssertEqual(run.status, 2, "json \(json): a closed standard output ends 2, not 0")
+            XCTAssertTrue(run.err.contains("could not write to standard output"), "json \(json): standard error says so")
+        }
+    }
 }

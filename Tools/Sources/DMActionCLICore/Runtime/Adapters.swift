@@ -92,23 +92,24 @@ public struct StandardStreams: OutputSink {
     /// Creates the streams.
     public init() {}
 
-    /// Writes to standard output.
-    public func standardOutput(_ text: String) {
+    /// Writes to standard output. It returns false when the stream is closed or full.
+    public func standardOutput(_ text: String) -> Bool {
         write(text, to: stdout)
     }
 
     /// Writes to standard error.
     public func standardError(_ text: String) {
-        write(text, to: stderr)
+        _ = write(text, to: stderr)
     }
 
-    private func write(_ text: String, to stream: UnsafeMutablePointer<FILE>) {
+    private func write(_ text: String, to stream: UnsafeMutablePointer<FILE>) -> Bool {
         guard fputs(text, stream) != EOF, fflush(stream) == 0 else {
             // The stream is closed or full. Standard error is the one other place to say so.
             if stream != stderr {
                 fputs("dmaction: could not write to standard output\n", stderr)
             }
-            return
+            return false
         }
+        return true
     }
 }

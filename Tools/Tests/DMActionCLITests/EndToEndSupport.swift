@@ -39,7 +39,10 @@ enum EndToEnd {
         return candidate
     }
 
-    static func run(_ arguments: [String], file: StaticString = #filePath, line: UInt = #line) throws -> ProcessRun {
+    /// `closedOutput` starts the binary through `sh` with standard output closed (`>&-`), as a caller can.
+    static func run(
+        _ arguments: [String], closedOutput: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    ) throws -> ProcessRun {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dmaction-e2e-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -48,8 +51,13 @@ enum EndToEnd {
         FileManager.default.createFile(atPath: outURL.path, contents: nil)
         FileManager.default.createFile(atPath: errURL.path, contents: nil)
         let process = Process()
-        process.executableURL = try binary()
-        process.arguments = arguments
+        if closedOutput {
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", "exec \"$0\" \"$@\" >&-", try binary().path] + arguments
+        } else {
+            process.executableURL = try binary()
+            process.arguments = arguments
+        }
         process.currentDirectoryURL = folder
         process.environment = ["PATH": "/usr/bin:/bin", "HOME": folder.path, "NO_COLOR": "1"]
         process.standardOutput = try FileHandle(forWritingTo: outURL)
