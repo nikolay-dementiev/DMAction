@@ -49,7 +49,8 @@ public enum HelpCatalog {
                      the last repeating. A text cannot hold a comma. The name and the script are split at the first =.
                        ok[:text]         completes with a success on the calling thread, during the call
                        fail[:text]       completes with a failure the same way
-                       later[:ok|:fail][:text]   completes from another thread
+                       later[:<seconds>][:ok|:fail][:text]   completes from another thread, after that many seconds
+                                         when given (0 up to 3600)
                        twice             completes with a success twice (the library delivers once)
                        hold              never completes: the run stalls
                      A success without a text has the value ok, a failure the error fail.
@@ -62,8 +63,9 @@ public enum HelpCatalog {
         --timeout    seconds to wait for a delivery, above 0 and up to 3600, default 2. A run that delivered and returned
                      does not wait. At the deadline the run is stalled, also when producers complete without end.
         --expect     a fact the run must show, key=value. Keys: outcome (success, failure, stalled, cancelled), value,
-                     attemptCount (a number, or null for no label), deliveries, deliveredOnCallingThread (true, false).
-                     A fact that the run does not have is null and does not match a value.
+                     attemptCount (a number, or null for no label), deliveries, deliveredOnCallingThread (true, false),
+                     mapperCalls (how often the mapper of runAsync ran; null in call syntax). A fact that the run does
+                     not have is null and does not match a value.
 
         A failed, stalled or cancelled run is a result: it ends 0 when every --expect holds.
         exit status:
