@@ -38,7 +38,7 @@ public struct RunCoordinator: Sendable {
     /// Creates the coordinator. The pauser waits out the pause of a `later` entry.
     public init(
         threads: any ThreadStarter, identity: any ThreadIdentity, waiters: any WaiterFactory,
-        pauser: any Pauser = LivePauser()
+        pauser: any Pauser
     ) {
         self.threads = threads
         self.identity = identity

@@ -133,7 +133,8 @@ private final class FakeWaiters: WaiterFactory {
 final class RunCoordinatorTests: XCTestCase {
     private func makeSUT(real: Bool = false, threads tracking: (any ThreadStarter)? = nil) -> RunCoordinator {
         let threads: any ThreadStarter = tracking ?? (real ? LiveThreadStarter() : InlineThreadStarter())
-        return RunCoordinator(threads: threads, identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory())
+        return RunCoordinator(
+            threads: threads, identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory(), pauser: LivePauser())
     }
 
     private func run(

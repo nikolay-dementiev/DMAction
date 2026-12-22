@@ -68,8 +68,8 @@ public struct RunResult: Equatable, Sendable {
     /// Creates the result.
     public init(
         mode: RunMode, outcome: RunOutcome, value: String?, error: String?, attemptCount: UInt?, deliveries: Int,
-        deliveredOnCallingThread: Bool?, calls: [CallRecord], callsTotal: Int, mapperCalls: Int? = nil,
-        cancelAfterSeconds: Double? = nil, timeoutSeconds: Double = 0
+        deliveredOnCallingThread: Bool?, calls: [CallRecord], callsTotal: Int, mapperCalls: Int?,
+        cancelAfterSeconds: Double?, timeoutSeconds: Double
     ) {
         self.mode = mode
         self.outcome = outcome

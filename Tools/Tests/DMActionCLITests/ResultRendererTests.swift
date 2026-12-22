@@ -11,17 +11,21 @@ final class ResultRendererTests: XCTestCase {
             CallRecord(producer: "a", call: 2, played: "fail", completions: 1),
             CallRecord(producer: "b", call: 1, played: "ok", completions: 1)
         ],
-        callsTotal: 3)
+        callsTotal: 3, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
 
     private func failed(mode: RunMode = .call, thread: Bool? = false) -> RunResult {
         RunResult(
             mode: mode, outcome: .failure, value: nil, error: "boom", attemptCount: nil, deliveries: 1,
-            deliveredOnCallingThread: thread, calls: [], callsTotal: 0)
+            deliveredOnCallingThread: thread, calls: [], callsTotal: 0, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
     }
 
     private let stalled = RunResult(
         mode: .call, outcome: .stalled, value: nil, error: nil, attemptCount: nil, deliveries: 0,
-        deliveredOnCallingThread: nil, calls: [CallRecord(producer: "a", call: 1, played: "hold", completions: 0)], callsTotal: 1)
+        deliveredOnCallingThread: nil, calls: [CallRecord(producer: "a", call: 1, played: "hold", completions: 0)],
+        callsTotal: 1, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
 
     // MARK: - Text
 
@@ -52,7 +56,8 @@ final class ResultRendererTests: XCTestCase {
         let twice = RunResult(
             mode: .call, outcome: .success, value: "ok", error: nil, attemptCount: 0, deliveries: 1,
             deliveredOnCallingThread: true, calls: [CallRecord(producer: "a", call: 1, played: "twice", completions: 2)],
-            callsTotal: 1)
+            callsTotal: 1, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
         XCTAssertTrue(
             ResultRenderer.text(twice, expectations: []).contains("a#1 twice (completed 2 times)"),
             "a call that completed other than once is marked")
@@ -62,7 +67,8 @@ final class ResultRendererTests: XCTestCase {
         let partial = RunResult(
             mode: .call, outcome: .stalled, value: nil, error: nil, attemptCount: nil, deliveries: 0,
             deliveredOnCallingThread: nil, calls: [CallRecord(producer: "a", call: 1, played: "fail", completions: 1)],
-            callsTotal: 5000)
+            callsTotal: 5000, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
         XCTAssertTrue(
             ResultRenderer.text(partial, expectations: []).contains("calls: the first 1 of 5000: a#1 fail"),
             "the text says that the list is not complete")
@@ -159,7 +165,8 @@ final class ResultRendererTests: XCTestCase {
     func test_json_everyShape_isOneValidObject() throws {
         let tricky = RunResult(
             mode: .async, outcome: .failure, value: nil, error: "a \"quoted\" / \\ line\nbreak", attemptCount: nil,
-            deliveries: 1, deliveredOnCallingThread: nil, calls: [], callsTotal: 0)
+            deliveries: 1, deliveredOnCallingThread: nil, calls: [], callsTotal: 0, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
         for run in [design, failed(), stalled, tricky] {
             let text = ResultRenderer.json(run, expectations: [])
             let parsed = try JSONSerialization.jsonObject(with: Data(text.utf8))

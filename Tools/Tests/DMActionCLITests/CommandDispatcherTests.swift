@@ -26,7 +26,8 @@ final class CommandDispatcherTests: XCTestCase {
     private func dispatch(_ arguments: [String], writesSucceed: Bool = true) -> Run {
         let output = SpyOutput(writesSucceed: writesSucceed)
         let coordinator = RunCoordinator(
-            threads: LiveThreadStarter(), identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory())
+            threads: LiveThreadStarter(), identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory(),
+            pauser: LivePauser())
         let status = CommandDispatcher(coordinator: coordinator, output: output).run(arguments: arguments)
         return Run(status: status, out: output.out, err: output.err)
     }
