@@ -62,4 +62,47 @@ final class RunCommandTests: XCTestCase {
             "a mistake of the expression is reported first, with its column")
         XCTAssertEqual(usage(["a"]), UsageError("'a' has no --producer binding", column: 1), "then the bindings")
     }
+
+    // MARK: - --cancel-after
+
+    func test_parse_cancelAfter_isReadInSecondsAndCarriedByTheRequest() throws {
+        let command = try parse(["a", "--producer", "a=hold", "--async", "--cancel-after", "0.5"])
+        XCTAssertEqual(command.cancelAfterSeconds, 0.5, "the seconds as typed")
+        XCTAssertEqual(command.request.cancelAfterSeconds, 0.5, "the request carries them")
+        XCTAssertNil(try parse(["a", "--producer", "a=ok", "--async"]).cancelAfterSeconds, "no cancellation by default")
+    }
+
+    func test_parse_cancelAfter_zeroIsAllowed() throws {
+        let command = try parse(["a", "--producer", "a=ok", "--async", "--cancel-after", "0"])
+        XCTAssertEqual(command.cancelAfterSeconds, 0, "0 cancels the task before the call")
+    }
+
+    func test_parse_cancelAfter_mustBeANumberInRange() {
+        let message = UsageError("--cancel-after takes seconds from 0 up to 3600")
+        for text in ["-1", "x", "3600.5", "nan", "inf", ""] {
+            XCTAssertEqual(
+                usage(["a", "--producer", "a=ok", "--async", "--timeout", "3600", "--cancel-after", text]), message,
+                "--cancel-after '\(text)'")
+        }
+        XCTAssertEqual(usage(["a", "--async", "--cancel-after"]), UsageError("--cancel-after needs a value"), "no value")
+    }
+
+    func test_parse_cancelAfter_withoutAsync_isAUsageErrorThatNamesAsync() {
+        XCTAssertEqual(
+            usage(["a", "--producer", "a=ok", "--cancel-after", "0.5"]),
+            UsageError("--cancel-after works only with --async"), "call syntax has no task to cancel")
+        XCTAssertNil(usage(["a", "--producer", "a=ok", "--cancel-after", "0.5", "--async"]), "the order of options is free")
+    }
+
+    func test_parse_cancelAfter_mustBeBelowTheTimeout() {
+        let message = UsageError("--cancel-after must be below --timeout, or the run ends before the cancellation")
+        XCTAssertEqual(
+            usage(["a", "--producer", "a=ok", "--async", "--timeout", "1", "--cancel-after", "1"]), message,
+            "equal to the timeout")
+        XCTAssertEqual(
+            usage(["a", "--producer", "a=ok", "--async", "--cancel-after", "2"]), message, "equal to the default timeout")
+        XCTAssertNil(
+            usage(["a", "--producer", "a=ok", "--async", "--timeout", "1", "--cancel-after", "0.999"]),
+            "just below the timeout")
+    }
 }
