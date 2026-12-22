@@ -67,7 +67,8 @@ public enum HelpCatalog {
     private static let exitTable = """
           0    the run was shown, and every --expect held
           1    an --expect did not hold
-          2    usage: a bad expression, script, expectation or option; the error says which
+          2    usage: a bad expression, script, expectation or option; the error says which. Also 2: the answer
+               could not be written to standard output; then there is no document, only a line on standard error
           128+n  ended by signal n
         """
 }

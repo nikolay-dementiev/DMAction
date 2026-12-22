@@ -76,5 +76,5 @@ async mode.
 |---|---|
 | 0 | the run was shown and every `--expect` held; a failed or stalled run is a result |
 | 1 | an `--expect` did not hold; each is named with the expected and the actual value |
-| 2 | usage: a bad expression, script, expectation or option; the envelope has `status` `usage` |
+| 2 | usage: a bad expression, script, expectation or option; the envelope has `status` `usage`. Also 2: the answer could not be written to standard output; then there is no document, only a line on standard error |
 | 128+n | ended by signal n |
