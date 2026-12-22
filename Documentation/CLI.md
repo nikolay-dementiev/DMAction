@@ -25,7 +25,7 @@ A run ended by a signal prints no document and ends with 128 + n, the status tha
 ### dmaction run
 
 ```text
-dmaction run <expression> --producer <name>=<script>... [--async] [--timeout <seconds>] [--expect <key>=<value>]...
+dmaction run <expression> --producer <name>=<script>... [--async] [--cancel-after <seconds>] [--timeout <seconds>] [--expect <key>=<value>]...
 ```
 
 Builds the action of the expression with the library's own `retry(_:)` and `fallbackTo(_:)`, runs it, and shows what the
@@ -54,10 +54,11 @@ A success without a text has the value `ok`, a failure the error `fail`.
 | Option | Meaning |
 |---|---|
 | `--async` | runs `runAsync` instead of call syntax |
+| `--cancel-after <seconds>` | only with `--async`: cancels the task of `runAsync` after that long. From 0 up to 3600 and below `--timeout`, or status 2. `0` cancels it before the call, so no producer starts. The run is `cancelled` when the library throws `CancellationError` to the caller; a producer that fails with an error of its own is a `failure`. A cancelled run is then watched until `--timeout`, to show what the library does after the cancellation, so it lasts as long as `--timeout`; a smaller `--timeout` makes it short |
 | `--timeout <seconds>` | how long to wait for a delivery: above 0 and up to 3600, default 2. A run that delivered and returned does not wait. At the deadline the run is `stalled`, also when producers complete without end |
 | `--expect <key>=<value>` | a fact that the run must show; repeat for more |
 
-**Expectations.** The keys are `outcome` (`success`, `failure` or `stalled`), `value`, `attemptCount` (a number, or `null` for no
+**Expectations.** The keys are `outcome` (`success`, `failure`, `stalled` or `cancelled`), `value`, `attemptCount` (a number, or `null` for no
 label), `deliveries` and `deliveredOnCallingThread` (`true` or `false`). A fact that the run does not have, such as the thread
 of an async run or the value of a stalled run, is `null` and does not match a value. A failure has no label, so its
 `attemptCount` is `null`.
@@ -74,7 +75,7 @@ async mode.
 
 | Status | Meaning |
 |---|---|
-| 0 | the run was shown and every `--expect` held; a failed or stalled run is a result |
+| 0 | the run was shown and every `--expect` held; a failed, stalled or cancelled run is a result |
 | 1 | an `--expect` did not hold; each is named with the expected and the actual value |
 | 2 | usage: a bad expression, script, expectation or option; the envelope has `status` `usage`. Also 2: the answer could not be written to standard output; then there is no document, only a line on standard error |
 | 128+n | ended by signal n |
