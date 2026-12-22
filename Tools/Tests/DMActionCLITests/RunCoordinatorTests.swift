@@ -66,6 +66,34 @@ private final class FakeWaiter: Waiter {
     }
 }
 
+/// A pause that waits for nobody: it records what was asked, and a test may hold it until it says so.
+private final class FakePauser: Pauser {
+    private let asked = OSAllocatedUnfairLock(initialState: [Double]())
+    private let holds: Bool
+    private let entered = DispatchSemaphore(value: 0)
+    private let released = DispatchSemaphore(value: 0)
+
+    init(holds: Bool = false) {
+        self.holds = holds
+    }
+
+    var requests: [Double] { asked.withLock { $0 } }
+
+    func pause(seconds: Double) {
+        asked.withLock { $0.append(seconds) }
+        entered.signal()
+        if holds { _ = released.wait(timeout: .now() + 10) }
+    }
+
+    func waitUntilEntered() {
+        _ = entered.wait(timeout: .now() + 10)
+    }
+
+    func release() {
+        released.signal()
+    }
+}
+
 /// Hands out fake waiters: the first is the run's own, the next ones are the waits that follow a cancellation.
 private final class FakeWaiters: WaiterFactory {
     private let first: FakeWaiter.Behavior
@@ -234,6 +262,33 @@ final class RunCoordinatorTests: XCTestCase {
         let stalled = try run("a", ["a=hold"], mode: .async, timeout: 0.1)
         XCTAssertEqual(stalled.outcome, .stalled, "runAsync never returns")
         XCTAssertEqual(stalled.deliveries, 0, "nothing was delivered")
+    }
+
+    // MARK: - The pause of a later entry
+
+    func test_run_laterWithAPause_asksThePauserFromAnotherThreadAndThenCompletes() throws {
+        let pauser = FakePauser()
+        let parsed = try ExpressionParser().parse("a")
+        let bindings = try ProducerBindings(bindings: [ProducerBinding.parse("a=later:2:ok")], for: parsed)
+        let request = RunRequest(expression: parsed.expression, bindings: bindings, mode: .call, timeoutSeconds: 10)
+        let coordinator = RunCoordinator(
+            threads: LiveThreadStarter(), identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory(), pauser: pauser)
+        let result = coordinator.run(request)
+        XCTAssertEqual(pauser.requests, [2], "the pause of the entry, once")
+        XCTAssertEqual(result.outcome, .success, "the completion came after the pause")
+        XCTAssertEqual(result.deliveredOnCallingThread, false, "from the thread that paused")
+    }
+
+    func test_run_laterWithoutAPause_neverAsksThePauser() throws {
+        let pauser = FakePauser()
+        let parsed = try ExpressionParser().parse("a.retry(1)")
+        let bindings = try ProducerBindings(bindings: [ProducerBinding.parse("a=later:fail,later:0:ok")], for: parsed)
+        let request = RunRequest(expression: parsed.expression, bindings: bindings, mode: .call, timeoutSeconds: 10)
+        let result = RunCoordinator(
+            threads: LiveThreadStarter(), identity: LiveThreadIdentity(), waiters: SemaphoreWaiterFactory(), pauser: pauser
+        ).run(request)
+        XCTAssertEqual(result.attemptCount, 1, "both attempts played")
+        XCTAssertEqual(pauser.requests, [], "no pause and a pause of 0 wait for nothing")
     }
 
     // MARK: - Cancellation
