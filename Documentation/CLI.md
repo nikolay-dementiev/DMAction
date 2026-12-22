@@ -44,6 +44,7 @@ producer, the last repeating. The name and the script are split at the first `=`
 | `ok` or `ok:<text>` | completes with a success on the calling thread, during the call |
 | `fail` or `fail:<text>` | completes with a failure the same way |
 | `later`, `later:ok`, `later:fail`, each with an optional `:<text>` | completes from another thread |
+| `later:<seconds>`, `later:<seconds>:ok`, `later:<seconds>:fail`, each with an optional `:<text>` | the same, after a pause of that many seconds, from 0 up to 3600. A number right after `later:` is a pause; behind `ok` or `fail` it is a text |
 | `twice` | completes with a success twice; the library delivers once |
 | `hold` | never completes; the run stalls |
 
@@ -59,17 +60,39 @@ A success without a text has the value `ok`, a failure the error `fail`.
 | `--expect <key>=<value>` | a fact that the run must show; repeat for more |
 
 **Expectations.** The keys are `outcome` (`success`, `failure`, `stalled` or `cancelled`), `value`, `attemptCount` (a number, or `null` for no
-label), `deliveries` and `deliveredOnCallingThread` (`true` or `false`). A fact that the run does not have, such as the thread
+label), `deliveries`, `deliveredOnCallingThread` (`true` or `false`) and `mapperCalls` (a number, or `null` in call syntax, which has no mapper). A fact that the run does not have, such as the thread
 of an async run or the value of a stalled run, is `null` and does not match a value. A failure has no label, so its
 `attemptCount` is `null`.
 
 **Result.** With `--json` the `result` of the envelope holds `mode`, `outcome`, `value`, `error`, `attemptCount`, `deliveries`,
-`deliveredOnCallingThread`, `calls` (the first 1000 calls: `producer`, `call`, `played`, `completions`), `callsTotal` and
+`deliveredOnCallingThread`, `mapperCalls`, `calls` (the first 1000 calls: `producer`, `call`, `played`, `completions`), `callsTotal` and
 `expectations` (`key`, `expected`, `actual`, `held`). `deliveries` counts the calls of the consumer's
 completion up to the moment the first delivery has arrived and the call that started the run has returned (a later
 one is not counted). A producer that completes twice does so inside its call, and the library delivers after that
 call has returned, so the run shows `completions` 2 and `deliveries` 1. `deliveredOnCallingThread` is `null` in
-async mode.
+async mode. `mapperCalls` counts the calls of the mapper that the tool gives `runAsync`: 1 for a run that mapped its
+result, also when the producer completed twice. On a `cancelled` run `deliveries` 1 is the `CancellationError` that
+reached the caller. A completion after the cancellation raises `completions` and, once, `mapperCalls`, never
+`deliveries`: the library maps a late result and drops it.
+
+**Cancelling.** `--cancel-after` shows the rules of "Running from async code" in `RunningActions.md` that no other run
+can show. With `a=hold` the run ends `cancelled`, not `stalled`: the cancellation stops the wait. With `0` no producer
+starts. A producer that takes time shows that the cancellation stops nothing else: the retry after the pause still
+calls the producer, and the late result is mapped once.
+
+```sh
+dmaction run 'a.retry(1)' --producer a=later:1:fail,ok --async --cancel-after 0.2 --timeout 2 --expect mapperCalls=1
+```
+
+```text
+cancelled after 0.2 s, delivered once, observed until the deadline (2 s)
+calls: a#1 later:fail, a#2 ok
+expect mapperCalls=1: held
+```
+
+The run is watched until `--timeout`, not until the cancellation, so that the second call and the late result are
+seen; a cancelled run therefore lasts as long as `--timeout`. The text for `0` says that no producer was called only when
+the record shows it.
 
 **Exit status.**
 
