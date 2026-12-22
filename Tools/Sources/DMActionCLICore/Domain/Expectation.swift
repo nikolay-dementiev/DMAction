@@ -12,7 +12,7 @@ public enum ExpectationValue: Equatable, Sendable {
 
 /// The facts of a run that `--expect` can name.
 public enum ExpectationKey: String, CaseIterable, Sendable {
-    /// `success`, `failure` or `stalled`.
+    /// `success`, `failure`, `stalled` or `cancelled`.
     case outcome
     /// The value of a success.
     case value
@@ -77,7 +77,7 @@ public struct Expectation: Equatable, Sendable {
         switch key {
         case .outcome:
             guard RunOutcome(rawValue: text) != nil else {
-                throw UsageError("--expect outcome takes success, failure or stalled")
+                throw UsageError("--expect outcome takes success, failure, stalled or cancelled")
             }
             return .text(text)
         case .value:
