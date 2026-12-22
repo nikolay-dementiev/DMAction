@@ -108,6 +108,7 @@ public enum ResultRenderer {
             "\"attemptCount\":\(result.attemptCount.map { "\($0)" } ?? "null")",
             "\"deliveries\":\(result.deliveries)",
             "\"deliveredOnCallingThread\":\(result.deliveredOnCallingThread.map { "\($0)" } ?? "null")",
+            "\"mapperCalls\":\(result.mapperCalls.map { "\($0)" } ?? "null")",
             "\"calls\":[\(calls.joined(separator: ","))]",
             "\"callsTotal\":\(result.callsTotal)",
             "\"expectations\":[\(checks.joined(separator: ","))]"

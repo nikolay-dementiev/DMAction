@@ -108,7 +108,10 @@ public struct RunCoordinator: Sendable {
             await gate.wait()
             let action = Self.build(expression, producers: producers)
             do {
-                let outcome = try await action.runAsync { String(describing: $0) }
+                let outcome = try await action.runAsync { value in
+                    record.noteMapperCall()
+                    return String(describing: value)
+                }
                 record.noteDelivery(
                     .success(value: outcome.value, attemptCount: outcome.attemptCount), on: nil, endsTheCall: true)
             } catch let cancellation as CancellationError {
@@ -175,7 +178,8 @@ public struct RunCoordinator: Sendable {
         return RunResult(
             mode: mode, outcome: outcome, value: value, error: error, attemptCount: label, deliveries: snapshot.deliveries,
             deliveredOnCallingThread: onCallingThread, calls: snapshot.calls, callsTotal: snapshot.callsTotal,
-            cancelAfterSeconds: request.cancelAfterSeconds, timeoutSeconds: request.timeoutSeconds)
+            mapperCalls: mode == .async ? snapshot.mapperCalls : nil, cancelAfterSeconds: request.cancelAfterSeconds,
+            timeoutSeconds: request.timeoutSeconds)
     }
 }
 

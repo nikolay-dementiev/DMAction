@@ -21,6 +21,7 @@ final class RunRecord: Sendable {
     struct Snapshot: Sendable {
         let calls: [CallRecord]
         let callsTotal: Int
+        let mapperCalls: Int
         let deliveries: Int
         let first: Delivery?
         let deliveryThread: ThreadToken?
@@ -31,6 +32,7 @@ final class RunRecord: Sendable {
         var closed = false
         var calls: [CallRecord] = []
         var callsTotal = 0
+        var mapperCalls = 0
         var callsPerProducer: [String: Int] = [:]
         var deliveries = 0
         var first: Delivery?
@@ -74,6 +76,14 @@ final class RunRecord: Sendable {
         }
     }
 
+    /// Records a call of the mapper that `runAsync` was given. Nothing after the close is counted.
+    func noteMapperCall() {
+        state.withLock { state in
+            guard !state.closed else { return }
+            state.mapperCalls += 1
+        }
+    }
+
     /// Records the thread that makes the call.
     func noteCallingThread(_ thread: ThreadToken) {
         state.withLock { $0.callingThread = thread }
@@ -111,7 +121,8 @@ final class RunRecord: Sendable {
         state.withLock { state in
             state.closed = true
             return Snapshot(
-                calls: state.calls, callsTotal: state.callsTotal, deliveries: state.deliveries, first: state.first,
+                calls: state.calls, callsTotal: state.callsTotal, mapperCalls: state.mapperCalls,
+                deliveries: state.deliveries, first: state.first,
                 deliveryThread: state.deliveryThread, callingThread: state.callingThread)
         }
     }
