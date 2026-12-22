@@ -10,13 +10,19 @@ public struct RunRequest: Sendable {
     public let mode: RunMode
     /// How long to wait for a delivery, in seconds.
     public let timeoutSeconds: Double
+    /// After how many seconds the task of an async run is cancelled, or nil for never.
+    public let cancelAfterSeconds: Double?
 
     /// Creates the request.
-    public init(expression: ActionExpression, bindings: ProducerBindings, mode: RunMode, timeoutSeconds: Double) {
+    public init(
+        expression: ActionExpression, bindings: ProducerBindings, mode: RunMode, timeoutSeconds: Double,
+        cancelAfterSeconds: Double? = nil
+    ) {
         self.expression = expression
         self.bindings = bindings
         self.mode = mode
         self.timeoutSeconds = timeoutSeconds
+        self.cancelAfterSeconds = cancelAfterSeconds
     }
 }
 
