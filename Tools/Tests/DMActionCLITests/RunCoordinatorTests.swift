@@ -1,5 +1,6 @@
 import DMActionCLICore
 import Dispatch
+import os
 import XCTest
 
 /// Runs the body on the calling thread, so a run that completes during its producers is finished when `start` returns.
@@ -23,6 +24,65 @@ private final class TrackingThreadStarter: ThreadStarter {
 
     func allEnded(within seconds: Double) -> Bool {
         group.wait(timeout: .now() + seconds) == .success
+    }
+}
+
+/// A waiter that records the waits asked of it and answers without any clock, so no test depends on how fast the machine runs.
+private final class FakeWaiter: Waiter {
+    enum Behavior {
+        /// Reports the deadline at once.
+        case timesOutAtOnce
+        /// Reports whether it was signalled, waiting for the signal as long as it takes (the cap only ends a hung test).
+        case untilSignalled
+        /// Returns once another waiter was signalled, then reports the deadline.
+        case afterSignalOf(FakeWaiter)
+    }
+
+    private let behavior: Behavior
+    private let event = DispatchSemaphore(value: 0)
+    private let asked = OSAllocatedUnfairLock(initialState: [Double]())
+
+    init(_ behavior: Behavior) {
+        self.behavior = behavior
+    }
+
+    var requests: [Double] { asked.withLock { $0 } }
+
+    func signal() {
+        event.signal()
+    }
+
+    func wait(timeoutSeconds: Double) -> Bool {
+        asked.withLock { $0.append(timeoutSeconds) }
+        switch behavior {
+        case .timesOutAtOnce:
+            return false
+        case .untilSignalled:
+            return event.wait(timeout: .now() + 10) == .success
+        case .afterSignalOf(let other):
+            if other.event.wait(timeout: .now() + 10) == .success { other.event.signal() }
+            return false
+        }
+    }
+}
+
+/// Hands out fake waiters: the first is the run's own, the next ones are the waits that follow a cancellation.
+private final class FakeWaiters: WaiterFactory {
+    private let first: FakeWaiter.Behavior
+    private let made = OSAllocatedUnfairLock(initialState: [FakeWaiter]())
+
+    init(first: FakeWaiter.Behavior) {
+        self.first = first
+    }
+
+    var waiters: [FakeWaiter] { made.withLock { $0 } }
+
+    func makeWaiter() -> any Waiter {
+        made.withLock { list in
+            let waiter = FakeWaiter(list.isEmpty ? first : .afterSignalOf(list[0]))
+            list.append(waiter)
+            return waiter
+        }
     }
 }
 
@@ -174,5 +234,51 @@ final class RunCoordinatorTests: XCTestCase {
         let stalled = try run("a", ["a=hold"], mode: .async, timeout: 0.1)
         XCTAssertEqual(stalled.outcome, .stalled, "runAsync never returns")
         XCTAssertEqual(stalled.deliveries, 0, "nothing was delivered")
+    }
+
+    // MARK: - Cancellation
+
+    private func cancel(
+        _ text: String, _ producers: [String], after: Double, timeout: Double, waiters: FakeWaiters
+    ) throws -> RunResult {
+        let parsed = try ExpressionParser().parse(text)
+        let bindings = try ProducerBindings(bindings: producers.map { try ProducerBinding.parse($0) }, for: parsed)
+        let request = RunRequest(
+            expression: parsed.expression, bindings: bindings, mode: .async, timeoutSeconds: timeout,
+            cancelAfterSeconds: after)
+        return RunCoordinator(threads: InlineThreadStarter(), identity: LiveThreadIdentity(), waiters: waiters).run(request)
+    }
+
+    func test_run_cancelAfterZero_startsNoProducerEveryTime() throws {
+        for round in 1...200 {
+            let waiters = FakeWaiters(first: .timesOutAtOnce)
+            let result = try cancel("a.retry(2)", ["a=ok"], after: 0, timeout: 5, waiters: waiters)
+            XCTAssertEqual(result.outcome, .cancelled, "round \(round): the library threw the CancellationError")
+            XCTAssertEqual(result.callsTotal, 0, "round \(round): a task cancelled before the call starts no producer")
+            XCTAssertEqual(result.deliveries, 1, "round \(round): the throw is the one delivery")
+            XCTAssertNil(result.value, "round \(round): nothing was mapped")
+        }
+    }
+
+    func test_run_cancelAfter_stopsTheWaitOfAProducerThatNeverCompletes() throws {
+        let waiters = FakeWaiters(first: .timesOutAtOnce)
+        let result = try cancel("a", ["a=hold"], after: 1, timeout: 5, waiters: waiters)
+        XCTAssertEqual(result.outcome, .cancelled, "the cancellation ended the wait of runAsync")
+        XCTAssertEqual(result.calls.map(\.played), ["hold"], "the producer was called before the cancellation")
+        XCTAssertEqual(waiters.waiters.map(\.requests), [[1], [4]], "one wait up to the cancellation, one for the rest of the timeout")
+    }
+
+    func test_run_cancelAfter_afterTheDelivery_isNeverFired() throws {
+        let waiters = FakeWaiters(first: .untilSignalled)
+        let result = try cancel("a", ["a=ok"], after: 1, timeout: 5, waiters: waiters)
+        XCTAssertEqual(result.outcome, .success, "the run delivered before the cancellation was due")
+        XCTAssertEqual(waiters.waiters.map(\.requests), [[1]], "no wait follows a run that delivered")
+    }
+
+    func test_run_aProducerFailureThatLooksLikeACancellation_isAFailure() throws {
+        let waiters = FakeWaiters(first: .untilSignalled)
+        let result = try cancel("a", ["a=fail:CancellationError()"], after: 1, timeout: 5, waiters: waiters)
+        XCTAssertEqual(result.outcome, .failure, "only the type that the library throws makes a run cancelled")
+        XCTAssertEqual(result.error, "CancellationError()", "the text of the producer's own error")
     }
 }
