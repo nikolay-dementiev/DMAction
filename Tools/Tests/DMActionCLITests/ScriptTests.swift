@@ -39,13 +39,15 @@ final class ScriptTests: XCTestCase {
 
     func test_parse_later_takesAnOptionalPauseBeforeTheOutcome() {
         XCTAssertEqual(
-            parse("later:2")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 2)], "a pause alone is a later success")
+            parse("later:2")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 2)],
+            "a pause alone is a later success")
         XCTAssertEqual(
             parse("later:2:ok")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 2)], "a pause, then ok")
         XCTAssertEqual(
             parse("later:0.5:fail:boom")?.entries, [ScriptEntry(kind: .laterFail, text: "boom", delaySeconds: 0.5)],
             "a pause, a failure and its text")
-        XCTAssertEqual(parse("later:0")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 0)], "0 is a pause of none")
+        XCTAssertEqual(
+            parse("later:0")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 0)], "0 is a pause of none")
         XCTAssertEqual(
             parse("later:ok:5")?.entries, [ScriptEntry(kind: .laterOK, text: "5")],
             "a number behind the outcome is a text, not a pause")

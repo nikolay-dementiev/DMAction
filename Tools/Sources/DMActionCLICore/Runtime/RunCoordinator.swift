@@ -33,12 +33,17 @@ public struct RunCoordinator: Sendable {
     private let threads: any ThreadStarter
     private let identity: any ThreadIdentity
     private let waiters: any WaiterFactory
+    private let pauser: any Pauser
 
-    /// Creates the coordinator.
-    public init(threads: any ThreadStarter, identity: any ThreadIdentity, waiters: any WaiterFactory) {
+    /// Creates the coordinator. The pauser waits out the pause of a `later` entry.
+    public init(
+        threads: any ThreadStarter, identity: any ThreadIdentity, waiters: any WaiterFactory,
+        pauser: any Pauser = LivePauser()
+    ) {
         self.threads = threads
         self.identity = identity
         self.waiters = waiters
+        self.pauser = pauser
     }
 
     /// Runs the request. It returns when the run delivered and its call returned, or at the deadline.
@@ -59,7 +64,7 @@ public struct RunCoordinator: Sendable {
 
     private func startCall(_ request: RunRequest, record: RunRecord) {
         let identity = identity
-        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads)
+        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads, pauser: pauser)
         let expression = request.expression
         threads.start {
             record.noteCallingThread(identity.current())
@@ -97,7 +102,7 @@ public struct RunCoordinator: Sendable {
     }
 
     private func startAsync(_ request: RunRequest, record: RunRecord, gate: StartGate) -> Task<Void, Never> {
-        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads)
+        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads, pauser: pauser)
         let expression = request.expression
         return Task.detached {
             await gate.wait()

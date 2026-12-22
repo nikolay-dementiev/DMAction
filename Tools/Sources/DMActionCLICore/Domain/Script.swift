@@ -20,11 +20,14 @@ public struct ScriptEntry: Equatable, Sendable {
     public let kind: Kind
     /// The text after the first colon, or nil.
     public let text: String?
+    /// For a `later` entry, the seconds to wait before it completes, or nil for none.
+    public let delaySeconds: Double?
 
     /// Creates the entry.
-    public init(kind: Kind, text: String?) {
+    public init(kind: Kind, text: String?, delaySeconds: Double? = nil) {
         self.kind = kind
         self.text = text
+        self.delaySeconds = delaySeconds
     }
 
     /// The entry as the result lists it, without its text.
@@ -76,8 +79,7 @@ public struct Script: Equatable, Sendable {
         case "fail":
             return ScriptEntry(kind: .fail, text: rest)
         case "later":
-            guard let kind = laterEntry(rest) else { throw unknown }
-            return kind
+            return try laterEntry(rest, producer: producer, unknown: unknown)
         case "twice", "hold":
             guard rest == nil else {
                 throw UsageError("'\(word)' takes no text in '\(producer)'")
@@ -88,14 +90,31 @@ public struct Script: Equatable, Sendable {
         }
     }
 
-    /// `later`, `later:ok[:text]` or `later:fail[:text]`, or nil for anything else behind `later`.
-    private static func laterEntry(_ rest: String?) -> ScriptEntry? {
+    /// `later`, then an optional pause in seconds, then `:ok` or `:fail`, then an optional text. A number right after
+    /// `later:` is a pause; after `ok` or `fail` it is a text.
+    private static func laterEntry(
+        _ rest: String?, producer: String, unknown: UsageError
+    ) throws(UsageError) -> ScriptEntry {
         guard let rest else { return ScriptEntry(kind: .laterOK, text: nil) }
-        let (mode, text) = split(rest)
-        switch mode {
-        case "ok": return ScriptEntry(kind: .laterOK, text: text)
-        case "fail": return ScriptEntry(kind: .laterFail, text: text)
-        default: return nil
+        let (head, tail) = split(rest)
+        if let seconds = Double(head) {
+            guard seconds >= 0, seconds <= 3600 else {
+                throw UsageError("later takes seconds from 0 up to 3600 in '\(producer)'")
+            }
+            guard let tail else { return ScriptEntry(kind: .laterOK, text: nil, delaySeconds: seconds) }
+            let (outcome, text) = split(tail)
+            switch outcome {
+            case "ok": return ScriptEntry(kind: .laterOK, text: text, delaySeconds: seconds)
+            case "fail": return ScriptEntry(kind: .laterFail, text: text, delaySeconds: seconds)
+            default:
+                throw UsageError(
+                    "unknown script entry 'later:\(rest)' in '\(producer)'; entries are ok fail later twice hold")
+            }
+        }
+        switch head {
+        case "ok": return ScriptEntry(kind: .laterOK, text: tail)
+        case "fail": return ScriptEntry(kind: .laterFail, text: tail)
+        default: throw unknown
         }
     }
 

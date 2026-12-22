@@ -11,6 +11,7 @@ struct ScriptedProducers: Sendable {
     let bindings: ProducerBindings
     let record: RunRecord
     let threads: any ThreadStarter
+    let pauser: any Pauser
 
     typealias Completion = (Result<any Copyable, any Error>) -> Void
 
@@ -21,6 +22,7 @@ struct ScriptedProducers: Sendable {
         let script = bindings.script(for: name) ?? Script(entries: [ScriptEntry(kind: .hold, text: nil)])
         let record = record
         let threads = threads
+        let pauser = pauser
         return { completion in
             guard let ticket = record.beginCall(producer: name, script: script) else { return }
             switch ticket.entry.kind {
@@ -35,6 +37,9 @@ struct ScriptedProducers: Sendable {
                 // The library documents that a completion may be called from any thread, so it travels to one.
                 nonisolated(unsafe) let deferred = completion
                 threads.start {
+                    if let delay = ticket.entry.delaySeconds, delay > 0 {
+                        pauser.pause(seconds: delay)
+                    }
                     Self.complete(ticket, record: record, with: deferred)
                 }
             }
