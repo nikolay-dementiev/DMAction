@@ -36,20 +36,25 @@ private final class FakeWaiter: Waiter {
         case untilSignalled
         /// Returns once another waiter was signalled, then reports the deadline.
         case afterSignalOf(FakeWaiter)
+        /// Does what the test says, then answers as it says.
+        case custom(@Sendable (Double) -> Bool)
     }
 
     private let behavior: Behavior
+    private let onSignal: (@Sendable () -> Void)?
     private let event = DispatchSemaphore(value: 0)
     private let asked = OSAllocatedUnfairLock(initialState: [Double]())
 
-    init(_ behavior: Behavior) {
+    init(_ behavior: Behavior, onSignal: (@Sendable () -> Void)? = nil) {
         self.behavior = behavior
+        self.onSignal = onSignal
     }
 
     var requests: [Double] { asked.withLock { $0 } }
 
     func signal() {
         event.signal()
+        onSignal?()
     }
 
     func wait(timeoutSeconds: Double) -> Bool {
@@ -62,6 +67,8 @@ private final class FakeWaiter: Waiter {
         case .afterSignalOf(let other):
             if other.event.wait(timeout: .now() + 10) == .success { other.event.signal() }
             return false
+        case .custom(let body):
+            return body(timeoutSeconds)
         }
     }
 }
@@ -97,17 +104,26 @@ private final class FakePauser: Pauser {
 /// Hands out fake waiters: the first is the run's own, the next ones are the waits that follow a cancellation.
 private final class FakeWaiters: WaiterFactory {
     private let first: FakeWaiter.Behavior
+    private let firstOnSignal: (@Sendable () -> Void)?
+    private let rest: FakeWaiter.Behavior?
     private let made = OSAllocatedUnfairLock(initialState: [FakeWaiter]())
 
-    init(first: FakeWaiter.Behavior) {
+    /// `rest` is how the waits after the first behave; by default they end once the first waiter was signalled.
+    init(
+        first: FakeWaiter.Behavior, firstOnSignal: (@Sendable () -> Void)? = nil, rest: FakeWaiter.Behavior? = nil
+    ) {
         self.first = first
+        self.firstOnSignal = firstOnSignal
+        self.rest = rest
     }
 
     var waiters: [FakeWaiter] { made.withLock { $0 } }
 
     func makeWaiter() -> any Waiter {
         made.withLock { list in
-            let waiter = FakeWaiter(list.isEmpty ? first : .afterSignalOf(list[0]))
+            let waiter =
+                list.isEmpty
+                ? FakeWaiter(first, onSignal: firstOnSignal) : FakeWaiter(rest ?? .afterSignalOf(list[0]))
             list.append(waiter)
             return waiter
         }
@@ -294,14 +310,15 @@ final class RunCoordinatorTests: XCTestCase {
     // MARK: - Cancellation
 
     private func cancel(
-        _ text: String, _ producers: [String], after: Double, timeout: Double, waiters: FakeWaiters
+        _ text: String, _ producers: [String], after: Double, timeout: Double, waiters: FakeWaiters,
+        threads: any ThreadStarter = InlineThreadStarter(), pauser: any Pauser = FakePauser()
     ) throws -> RunResult {
         let parsed = try ExpressionParser().parse(text)
         let bindings = try ProducerBindings(bindings: producers.map { try ProducerBinding.parse($0) }, for: parsed)
         let request = RunRequest(
             expression: parsed.expression, bindings: bindings, mode: .async, timeoutSeconds: timeout,
             cancelAfterSeconds: after)
-        return RunCoordinator(threads: InlineThreadStarter(), identity: LiveThreadIdentity(), waiters: waiters).run(request)
+        return RunCoordinator(threads: threads, identity: LiveThreadIdentity(), waiters: waiters, pauser: pauser).run(request)
     }
 
     func test_run_cancelAfterZero_startsNoProducerEveryTime() throws {
@@ -336,5 +353,52 @@ final class RunCoordinatorTests: XCTestCase {
         let result = try cancel("a", ["a=fail:CancellationError()"], after: 1, timeout: 5, waiters: waiters)
         XCTAssertEqual(result.outcome, .failure, "only the type that the library throws makes a run cancelled")
         XCTAssertEqual(result.error, "CancellationError()", "the text of the producer's own error")
+    }
+
+    // MARK: - What the library does after the cancellation
+
+    func test_run_cancel_stopsNoRetryAndTheLateResultIsMappedOnce() throws {
+        let pauser = FakePauser(holds: true)
+        let threads = TrackingThreadStarter()
+        let waiters = FakeWaiters(
+            first: .custom { _ in
+                pauser.waitUntilEntered()
+                return false
+            },
+            firstOnSignal: { pauser.release() },
+            rest: .custom { _ in threads.allEnded(within: 10) && false })
+        let result = try cancel(
+            "a.retry(1)", ["a=later:1:fail,ok"], after: 1, timeout: 5, waiters: waiters, threads: threads, pauser: pauser)
+        XCTAssertEqual(result.outcome, .cancelled, "the caller got the CancellationError")
+        XCTAssertEqual(result.calls.map(\.played), ["later:fail", "ok"], "the retry still made its second call after the cancel")
+        XCTAssertEqual(result.calls.map(\.completions), [1, 1], "both completions arrived")
+        XCTAssertEqual(result.deliveries, 1, "the throw is the one delivery; a later completion is not a delivery")
+        XCTAssertEqual(result.mapperCalls, 1, "the late result was mapped once, and dropped")
+    }
+
+    func test_run_cancel_aLateCompletionRaisesCompletionsAndMapperCallsOnly() throws {
+        let pauser = FakePauser(holds: true)
+        let threads = TrackingThreadStarter()
+        let waiters = FakeWaiters(
+            first: .custom { _ in
+                pauser.waitUntilEntered()
+                return false
+            },
+            firstOnSignal: { pauser.release() },
+            rest: .custom { _ in threads.allEnded(within: 10) && false })
+        let result = try cancel("a", ["a=later:1:ok"], after: 1, timeout: 5, waiters: waiters, threads: threads, pauser: pauser)
+        XCTAssertEqual(result.calls.map(\.completions), [1], "the producer completed once, after the cancel")
+        XCTAssertEqual(result.mapperCalls, 1, "mapped once")
+        XCTAssertEqual(result.deliveries, 1, "and not delivered again")
+    }
+
+    func test_run_async_twice_isMappedOnceWhileCompletingTwice() throws {
+        let result = try run("a", ["a=twice"], mode: .async)
+        XCTAssertEqual(result.calls.map(\.completions), [2], "the producer completed twice")
+        XCTAssertEqual(result.mapperCalls, 1, "the mapper ran once: completions are not mapper calls")
+    }
+
+    func test_run_call_hasNoMapper() throws {
+        XCTAssertNil(try run("a", ["a=ok"]).mapperCalls, "call syntax maps nothing")
     }
 }

@@ -76,12 +76,12 @@ final class ResultRendererTests: XCTestCase {
         XCTAssertTrue(text.contains("expect attemptCount: expected 3, actual 2\n"), "a missed one names both values")
     }
 
-    private func cancelled(after: Double, callsTotal: Int = 0, timeout: Double = 2) -> RunResult {
+    private func cancelled(after: Double, callsTotal: Int = 0, timeout: Double = 2, mapperCalls: Int? = nil) -> RunResult {
         RunResult(
             mode: .async, outcome: .cancelled, value: nil, error: "CancellationError()", attemptCount: nil, deliveries: 1,
             deliveredOnCallingThread: nil,
             calls: (0..<callsTotal).map { CallRecord(producer: "a", call: $0 + 1, played: "hold", completions: 0) },
-            callsTotal: callsTotal, cancelAfterSeconds: after, timeoutSeconds: timeout)
+            callsTotal: callsTotal, mapperCalls: mapperCalls, cancelAfterSeconds: after, timeoutSeconds: timeout)
     }
 
     func test_text_cancelled_namesBothTimes() {
@@ -117,12 +117,19 @@ final class ResultRendererTests: XCTestCase {
         XCTAssertEqual(
             ResultRenderer.json(design, expectations: []),
             "{\"mode\":\"call\",\"outcome\":\"success\",\"value\":\"cached\",\"error\":null,\"attemptCount\":2," +
-                "\"deliveries\":1,\"deliveredOnCallingThread\":true,\"calls\":[" +
+                "\"deliveries\":1,\"deliveredOnCallingThread\":true,\"mapperCalls\":null,\"calls\":[" +
                 "{\"producer\":\"a\",\"call\":1,\"played\":\"fail\",\"completions\":1}," +
                 "{\"producer\":\"a\",\"call\":2,\"played\":\"fail\",\"completions\":1}," +
                 "{\"producer\":\"b\",\"call\":1,\"played\":\"ok\",\"completions\":1}]," +
                 "\"callsTotal\":3,\"expectations\":[]}",
             "the object of the design, with callsTotal and without the dropped keys")
+    }
+
+    func test_json_mapperCalls_isANumberForAnAsyncRun() {
+        XCTAssertTrue(
+            ResultRenderer.json(cancelled(after: 0.2, mapperCalls: 1), expectations: []).contains(
+                "\"deliveredOnCallingThread\":null,\"mapperCalls\":1,\"calls\":["),
+            "the count sits between the thread and the calls")
     }
 
     func test_json_failureAndStall_haveNullsWhereThereIsNothing() {
