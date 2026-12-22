@@ -10,6 +10,8 @@ details are in [ENGINEERING.md](ENGINEERING.md) and [CONTRIBUTING.md](CONTRIBUTI
   name the change to the code that it fails on.
 - Keep the build free of warnings, and run `Scripts/lint.sh` and `Scripts/check-api.sh` before a
   pull request.
+- `Scripts/dmaction.sh run '<expression>' --producer <name>=<script>` runs an action of the library from a terminal
+  and shows what it did; `Documentation/CLI.md` describes it, and `swift test --package-path Tools` tests it.
 - The library never stops its host: no `fatalError`, no force unwrap, no `try!` and no `as!`.
 - One topic per commit, with a conventional prefix: `test:`, `fix:`, `feat:`, `refactor:`,
   `docs:`, `chore:`, `ci:` or `perf:`.
