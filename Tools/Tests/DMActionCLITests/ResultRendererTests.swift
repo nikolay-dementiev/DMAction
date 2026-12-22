@@ -76,6 +76,41 @@ final class ResultRendererTests: XCTestCase {
         XCTAssertTrue(text.contains("expect attemptCount: expected 3, actual 2\n"), "a missed one names both values")
     }
 
+    private func cancelled(after: Double, callsTotal: Int = 0, timeout: Double = 2) -> RunResult {
+        RunResult(
+            mode: .async, outcome: .cancelled, value: nil, error: "CancellationError()", attemptCount: nil, deliveries: 1,
+            deliveredOnCallingThread: nil,
+            calls: (0..<callsTotal).map { CallRecord(producer: "a", call: $0 + 1, played: "hold", completions: 0) },
+            callsTotal: callsTotal, cancelAfterSeconds: after, timeoutSeconds: timeout)
+    }
+
+    func test_text_cancelled_namesBothTimes() {
+        XCTAssertEqual(
+            ResultRenderer.text(cancelled(after: 0.2, callsTotal: 1), expectations: []),
+            "cancelled after 0.2 s, delivered once, observed until the deadline (2 s)\ncalls: a#1 hold\n",
+            "the cancellation time, the deadline and the call that was made")
+    }
+
+    func test_text_cancelledAtTheStart_saysNoProducerWasCalledOnlyWhenTheRecordShowsIt() {
+        XCTAssertEqual(
+            ResultRenderer.text(cancelled(after: 0), expectations: []),
+            "cancelled before the call, delivered once, no producer was called, observed until the deadline (2 s)\n",
+            "an empty record says it")
+        XCTAssertEqual(
+            ResultRenderer.text(cancelled(after: 0, callsTotal: 1), expectations: []),
+            "cancelled before the call, delivered once, observed until the deadline (2 s)\ncalls: a#1 hold\n",
+            "a producer that was called is not denied")
+    }
+
+    func test_json_cancelled_carriesTheErrorOfTheLibrary() {
+        let text = ResultRenderer.json(cancelled(after: 0.2), expectations: [])
+        XCTAssertTrue(
+            text.hasPrefix(
+                "{\"mode\":\"async\",\"outcome\":\"cancelled\",\"value\":null,\"error\":\"CancellationError()\"," +
+                    "\"attemptCount\":null,\"deliveries\":1,\"deliveredOnCallingThread\":null"),
+            "a cancelled run has the text of the error and no label")
+    }
+
     // MARK: - JSON
 
     func test_json_success_hasTheKeysInOrder() {

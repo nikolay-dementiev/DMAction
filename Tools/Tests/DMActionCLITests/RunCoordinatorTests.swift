@@ -264,7 +264,7 @@ final class RunCoordinatorTests: XCTestCase {
         let waiters = FakeWaiters(first: .timesOutAtOnce)
         let result = try cancel("a", ["a=hold"], after: 1, timeout: 5, waiters: waiters)
         XCTAssertEqual(result.outcome, .cancelled, "the cancellation ended the wait of runAsync")
-        XCTAssertEqual(result.calls.map(\.played), ["hold"], "the producer was called before the cancellation")
+        XCTAssertEqual(result.deliveries, 1, "the throw of the library is the one delivery, also when it came before the call")
         XCTAssertEqual(waiters.waiters.map(\.requests), [[1], [4]], "one wait up to the cancellation, one for the rest of the timeout")
     }
 
