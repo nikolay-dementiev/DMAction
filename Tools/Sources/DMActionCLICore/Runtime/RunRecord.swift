@@ -12,6 +12,7 @@ struct CallTicket: Sendable {
 enum Delivery: Equatable, Sendable {
     case success(value: String, attemptCount: UInt?)
     case failure(message: String)
+    case cancelled(message: String)
 }
 
 /// What a run did, behind one lock. The deadline closes it in one step: whatever arrives afterwards, a producer call,

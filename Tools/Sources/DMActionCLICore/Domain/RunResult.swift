@@ -14,6 +14,8 @@ public enum RunOutcome: String, Equatable, Sendable {
     case failure
     /// Nothing was delivered by the deadline.
     case stalled
+    /// The library threw `CancellationError` to the caller of `runAsync`.
+    case cancelled
 }
 
 /// One call of a producer.
@@ -56,11 +58,16 @@ public struct RunResult: Equatable, Sendable {
     public let calls: [CallRecord]
     /// Every call of every producer, also those that `calls` does not list.
     public let callsTotal: Int
+    /// The seconds after which the task was cancelled, or nil when it was not asked to be.
+    public let cancelAfterSeconds: Double?
+    /// The seconds that the run was observed for at most.
+    public let timeoutSeconds: Double
 
     /// Creates the result.
     public init(
         mode: RunMode, outcome: RunOutcome, value: String?, error: String?, attemptCount: UInt?, deliveries: Int,
-        deliveredOnCallingThread: Bool?, calls: [CallRecord], callsTotal: Int
+        deliveredOnCallingThread: Bool?, calls: [CallRecord], callsTotal: Int, cancelAfterSeconds: Double? = nil,
+        timeoutSeconds: Double = 0
     ) {
         self.mode = mode
         self.outcome = outcome
@@ -71,6 +78,8 @@ public struct RunResult: Equatable, Sendable {
         self.deliveredOnCallingThread = deliveredOnCallingThread
         self.calls = calls
         self.callsTotal = callsTotal
+        self.cancelAfterSeconds = cancelAfterSeconds
+        self.timeoutSeconds = timeoutSeconds
     }
 }
 
