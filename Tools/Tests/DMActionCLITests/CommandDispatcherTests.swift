@@ -80,7 +80,7 @@ final class CommandDispatcherTests: XCTestCase {
         for line in [["--json", "run"] + cached, ["run", "--json"] + cached, ["--json", "--", "run"] + cached] {
             let object = try document(dispatch(line))
             XCTAssertEqual(object["schema"] as? Int, 2, "schema 2 for \(line.prefix(2))")
-            XCTAssertEqual((object["tool"] as? [String: String]), ["name": "dmaction", "version": "0.1.0"], "the tool")
+            XCTAssertEqual((object["tool"] as? [String: String]), ["name": "dmaction", "version": "0.2.0"], "the tool")
             XCTAssertEqual(object["command"] as? String, "run", "the command")
             XCTAssertEqual(object["arguments"] as? [String], cached, "the arguments of the command, without --json")
             XCTAssertEqual(object["status"] as? String, "ok", "status ok")
@@ -164,8 +164,8 @@ final class CommandDispatcherTests: XCTestCase {
     }
 
     func test_version() throws {
-        XCTAssertEqual(dispatch(["--version"]).out, "0.1.0\n", "the version alone")
+        XCTAssertEqual(dispatch(["--version"]).out, "0.2.0\n", "the version alone")
         let object = try document(dispatch(["--version", "--json"]))
-        XCTAssertEqual((object["result"] as? [String: String]), ["version": "0.1.0"], "the version is the result")
+        XCTAssertEqual((object["result"] as? [String: String]), ["version": "0.2.0"], "the version is the result")
     }
 }
