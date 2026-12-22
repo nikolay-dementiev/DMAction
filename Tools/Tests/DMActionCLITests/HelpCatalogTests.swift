@@ -26,6 +26,16 @@ final class HelpCatalogTests: XCTestCase {
             "the order of a later completion is not something dmaction can prove")
     }
 
+    func test_runHelp_describesTheCancellation() {
+        let help = HelpCatalog.runHelp
+        XCTAssertTrue(help.contains("[--cancel-after <seconds>]"), "the usage line lists the option")
+        XCTAssertTrue(help.contains("only with --async"), "the option is for async runs only")
+        XCTAssertTrue(help.contains("before the call"), "0 is described")
+        XCTAssertTrue(help.contains("lasts until --timeout"), "a cancelled run is watched until the deadline")
+        XCTAssertTrue(help.contains("outcome (success, failure, stalled, cancelled)"), "the new outcome is a value of --expect")
+        XCTAssertTrue(help.contains("CancellationError"), "the cancellation comes from the library")
+    }
+
     func test_overview_saysThatASignalPrintsNoDocument() {
         XCTAssertTrue(HelpCatalog.overview.contains("A run ended by a signal prints no document"), "the contract of a signal")
     }
