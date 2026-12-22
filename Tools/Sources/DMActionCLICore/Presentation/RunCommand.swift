@@ -62,17 +62,21 @@ public struct RunCommand: Equatable, Sendable {
             index += 1
         }
         guard let expression else { throw UsageError("run needs an expression") }
-        if let cancelAfter {
-            guard mode == .async else { throw UsageError("--cancel-after works only with --async") }
-            guard cancelAfter < timeout else {
-                throw UsageError("--cancel-after must be below --timeout, or the run ends before the cancellation")
-            }
-        }
+        try checkCancellation(cancelAfter, mode: mode, timeout: timeout)
         let parsed = try ExpressionParser().parse(expression)
         let bindings = try ProducerBindings(bindings: producers, for: parsed)
         return RunCommand(
             expressionText: expression, parsed: parsed, bindings: bindings, mode: mode, timeoutSeconds: timeout,
             cancelAfterSeconds: cancelAfter, expectations: expectations)
+    }
+
+    /// A cancellation needs a task to cancel, and a deadline after it, or the run would end before it is seen.
+    private static func checkCancellation(_ cancelAfter: Double?, mode: RunMode, timeout: Double) throws(UsageError) {
+        guard let cancelAfter else { return }
+        guard mode == .async else { throw UsageError("--cancel-after works only with --async") }
+        guard cancelAfter < timeout else {
+            throw UsageError("--cancel-after must be below --timeout, or the run ends before the cancellation")
+        }
     }
 
     private static func cancelSeconds(_ text: String) throws(UsageError) -> Double {
