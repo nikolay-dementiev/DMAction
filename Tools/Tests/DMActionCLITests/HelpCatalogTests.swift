@@ -36,6 +36,14 @@ final class HelpCatalogTests: XCTestCase {
         XCTAssertTrue(help.contains("CancellationError"), "the cancellation comes from the library")
     }
 
+    func test_runHelp_describesThePauseOfLaterAndTheMapperCount() {
+        let help = HelpCatalog.runHelp
+        XCTAssertTrue(help.contains("later[:<seconds>][:ok|:fail][:text]"), "the entry with its pause")
+        XCTAssertTrue(help.contains("after that many seconds"), "what the pause means")
+        XCTAssertTrue(help.contains("mapperCalls"), "the new key of --expect")
+        XCTAssertTrue(help.contains("null in call syntax"), "a mapper exists only in async mode")
+    }
+
     func test_overview_saysThatASignalPrintsNoDocument() {
         XCTAssertTrue(HelpCatalog.overview.contains("A run ended by a signal prints no document"), "the contract of a signal")
     }
