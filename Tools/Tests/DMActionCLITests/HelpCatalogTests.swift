@@ -29,4 +29,10 @@ final class HelpCatalogTests: XCTestCase {
     func test_overview_saysThatASignalPrintsNoDocument() {
         XCTAssertTrue(HelpCatalog.overview.contains("A run ended by a signal prints no document"), "the contract of a signal")
     }
+
+    func test_bothHelpTexts_nameThatStatus2AlsoMeansStandardOutputCouldNotBeWritten() {
+        let case2 = "could not be written to standard output"
+        XCTAssertTrue(HelpCatalog.runHelp.contains(case2), "run --help names the lost-output case of status 2")
+        XCTAssertTrue(HelpCatalog.overview.contains(case2), "the overview names the lost-output case of status 2")
+    }
 }
