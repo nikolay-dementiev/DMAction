@@ -17,19 +17,21 @@
 #    as one used while DMCore is developed next to this package, is refused too. A build
 #    plugin of a dependency runs in every consumer's build, and a manifest that reads the
 #    environment describes more than one package.
-# 2. The installation manifest of README.md works. Its URL is the package's, its version is
-#    that of the newest dated release heading of CHANGELOG.md, which `devkit check-release
-#    --latest` reads (a heading with nothing after its bracket, such as Unreleased, is passed
-#    over, and any other must read '## [x.y.z] - YYYY-MM-DD', or it is named and not passed
-#    over for an older release), and no platform it declares is below the package's. With only its URL pointed at a throw-away tagged copy of the
+# 2. The installation manifest of README.md works. Its URL is the package's, its version
+#    is that of the newest dated release heading of CHANGELOG.md, which `devkit
+#    check-release --latest` reads (a heading with nothing after its bracket, such as
+#    Unreleased, is passed over, and any other must read '## [x.y.z] - YYYY-MM-DD', or it
+#    is named and not passed over for an older release), and no platform it declares is
+#    below the package's. With only its URL pointed at a throw-away tagged copy of the
 #    tracked manifest and sources, it resolves and builds: a consumer that depends on the
-#    checkout by path cannot show a failure of a version requirement, and only a build shows
-#    a wrong product or package name. The Package.resolved of that build pins the copy and at
-#    most a 1.x release of DMCore, so a consumer resolves nothing else: any other pin is
-#    named with its kind, version and location, and a file that cannot be read, that holds
-#    no pin or more than one pin of the copy or of DMCore, or that is not of format version
-#    2 or 3 is a failure. The build keeps its own cache, so manifests and repositories cached on the
-#    machine of whoever runs this cannot stand in for what the build resolves.
+#    checkout by path cannot show a failure of a version requirement, and only a build
+#    shows a wrong product or package name. The Package.resolved of that build pins the
+#    copy and at most a 1.x release of DMCore, so a consumer resolves nothing else: any
+#    other pin is named with its kind, version and location, and a file that cannot be
+#    read, that holds no pin or more than one pin of the copy or of DMCore, or that is not
+#    of format version 2 or 3 is a failure. The build keeps its own cache, so manifests
+#    and repositories cached on the machine of whoever runs this cannot stand in for what
+#    the build resolves.
 # 3. Fixtures/Consumer builds without a warning. It uses the released public declarations
 #    with their exact types and the shapes the downstream package relies on, so if it
 #    stops building, a consumer's code stops building.
