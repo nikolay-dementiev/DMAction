@@ -66,7 +66,7 @@ PACKAGE_URL="https://github.com/nikolay-dementiev/DMAction.git"
 # built-in texts, and exits.
 SELF_TEST_WORK=""
 self_test() {
-    local script total=0 failures=0 dm found
+    local script total=0 failures=0 dm found newest
     script="${BASH_SOURCE[0]}"
     if ! command -v python3 > /dev/null; then
         echo "check-manifest: self-test: python3 is not installed" >&2
@@ -168,12 +168,13 @@ self_test() {
     rule "a manifest that reads the environment" 1 "Package.swift reads the environment" "" "" 'let flag = ProcessInfo.processInfo'
 
     mkdir -p "$SELF_TEST_WORK/probe/consumer"
-    printf '## [Unreleased]\n\n## [2.0.0] - 2026-11-27\n\n## [1.1.0] - 2026-10-03\n' > "$SELF_TEST_WORK/CHANGELOG.md"
+    # The version of the newest release, as `devkit check-release --latest` reads it from the changelog.
+    newest="2.0.0"
     printf '{"platforms":[{"platformName":"ios","version":"18.0"},{"platformName":"watchos","version":"10.0"}]}\n' > "$SELF_TEST_WORK/floors.json"
     installs() {  # <name> <expected status> <expected text> <url> <version> <platforms>
         # shellcheck disable=SC2016  # the backticks are the fence of a Markdown code block
         printf '```swift\nlet package = Package(\n    platforms: [%s],\n    dependencies: [.package(url: "%s", from: "%s")]\n)\n```\n' "$6" "$4" "$5" > "$SELF_TEST_WORK/README.md"
-        judge "$1" "$2" "$3" "$SELF_TEST_WORK/installation.py" "$SELF_TEST_WORK/README.md" "$SELF_TEST_WORK/CHANGELOG.md" "$SELF_TEST_WORK/probe" "$SELF_TEST_WORK/floors.json" "$PACKAGE_URL"
+        judge "$1" "$2" "$3" "$SELF_TEST_WORK/installation.py" "$SELF_TEST_WORK/README.md" "$newest" "$SELF_TEST_WORK/probe" "$SELF_TEST_WORK/floors.json" "$PACKAGE_URL"
     }
     installs "the package URL at the newest release" 0 "2.0.0 DMAction" "$PACKAGE_URL" 2.0.0 ".iOS(.v18), .watchOS(.v10)"
     installs "another URL" 1 "README.md installs from https://example.invalid/DMAction.git" https://example.invalid/DMAction.git 2.0.0 ".iOS(.v18)"
