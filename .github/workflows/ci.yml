@@ -64,6 +64,8 @@ jobs:
           persist-credentials: false
       - name: Check the filter
         run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-workflow
+      - name: Check the caller of the retry workflow
+        run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-retry-caller .github/workflows/ci-retry-caller.yml
       - name: Decide which jobs run
         id: decide
         env:
