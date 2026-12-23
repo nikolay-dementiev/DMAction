@@ -64,6 +64,10 @@ jobs:
           persist-credentials: false
       - name: Check the filter
         run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-workflow
+      # The release workflow calls a workflow of DMDevKit. A commit that is not 40 lowercase
+      # hexadecimal characters, such as a tag or a branch, would run whatever it names at the time.
+      - name: Check that the release workflow pins what it calls
+        run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-pins .github/workflows/release.yml
       - name: Decide which jobs run
         id: decide
         env:
