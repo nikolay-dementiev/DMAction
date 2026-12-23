@@ -94,7 +94,7 @@ the root. The other scripts of `Scripts/` have not moved: `check-api-digester.sh
   fetch DMDevKit.
 - `Tools/` also builds `dmaction`, a command line that runs the library at the checked-out commit (`Scripts/dmaction.sh`,
   described in `Documentation/CLI.md`). Its tests run with `swift test --package-path Tools --sanitize=thread`, which CI
-  runs in the `thread-sanitizer` job. Its executable target is `DMActionCLI`, never `dmaction`: the module would differ
+  runs in the `Thread Sanitizer` steps of the `watchos` job. Its executable target is `DMActionCLI`, never `dmaction`: the module would differ
   from `DMAction` only in case, and the Mac file system does not tell them apart.
 - `devkit.conf` holds the settings of this repository that the commands read: the module and the
   library folder, the compiler flags of the interface check, the lint rules and the folder of their

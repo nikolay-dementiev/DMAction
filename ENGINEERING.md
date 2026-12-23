@@ -54,8 +54,8 @@ The package has one dependency, DMCore, the runtime package of the same family, 
 at the root of a dependency only, so a consumer of DMAction does not fetch DMDevKit, and the root
 manifest that this policy and `Scripts/check-manifest.sh` govern does not change.
 
-Who checks. The `api` job of CI runs `Scripts/check-api.sh` on every pull request and fails it when
-the public interface differs from the baseline; it also writes to the job summary the delta against
+Who checks. The `API:` steps of the `checks` job of CI run `Scripts/check-api.sh` on every pull request and fail it when
+the public interface differs from the baseline; they also write to the job summary the delta against
 the base of the pull request and what swift-api-digester finds against the last release.
 `Scripts/check-release.sh` runs on the version tag, and before it by whoever releases: it refuses a
 version that keeps the major version of the previous release when the baseline lost or changed a
