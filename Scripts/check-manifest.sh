@@ -18,8 +18,10 @@
 #    plugin of a dependency runs in every consumer's build, and a manifest that reads the
 #    environment describes more than one package.
 # 2. The installation manifest of README.md works. Its URL is the package's, its version is
-#    that of the newest dated release heading of CHANGELOG.md, and no platform it declares is
-#    below the package's. With only its URL pointed at a throw-away tagged copy of the
+#    that of the newest dated release heading of CHANGELOG.md, which `devkit check-release
+#    --latest` reads (a heading with nothing after its bracket, such as Unreleased, is passed
+#    over, and any other must read '## [x.y.z] - YYYY-MM-DD', or it is named and not passed
+#    over for an older release), and no platform it declares is below the package's. With only its URL pointed at a throw-away tagged copy of the
 #    tracked manifest and sources, it resolves and builds: a consumer that depends on the
 #    checkout by path cannot show a failure of a version requirement, and only a build shows
 #    a wrong product or package name. The Package.resolved of that build pins the copy and at
@@ -295,15 +297,28 @@ probe_git() {
         -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath=/dev/null \
         "$@"
 }
+# The version of the newest release is read by `devkit check-release --latest`, through the wrapper
+# of this repository, which prints "<version> <date>". A heading that is not of the form
+# '## [x.y.z] - YYYY-MM-DD' and a changelog with no release heading end it with status 1 and a
+# message on standard error. A changelog that cannot be read ends it with 2: the check could not be
+# made, which is no finding, so this script ends with 2 as well.
+LATEST_STATUS=0
+LATEST="$("$ROOT/Scripts/check-release.sh" --latest "$ROOT/CHANGELOG.md")" || LATEST_STATUS=$?
+if [ "$LATEST_STATUS" -gt 1 ]; then
+    echo "check-manifest: the newest release of CHANGELOG.md could not be read (status $LATEST_STATUS)" >&2
+    exit "$LATEST_STATUS"
+fi
 # Writes the consumer's manifest and prints the version the README asks for and the name of
 # the copy.
-if ! ANSWER="$(python3 - "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$PROBE" "$WORK/manifest.json" "$PACKAGE_URL" <<'PY'
+if [ "$LATEST_STATUS" -eq 1 ]; then
+    FAILED=1
+elif ! ANSWER="$(python3 - "$ROOT/README.md" "${LATEST%% *}" "$PROBE" "$WORK/manifest.json" "$PACKAGE_URL" <<'PY'
 # readme-installation
 import json
 import re
 import sys
 
-readme, changelog, probe, package_manifest, package_url = sys.argv[1:6]
+readme, newest, probe, package_manifest, package_url = sys.argv[1:6]
 blocks = re.findall(r"^```swift\n(.*?)^```$", open(readme, encoding="utf-8").read(), re.S | re.M)
 manifests = [block for block in blocks if "Package(" in block]
 if len(manifests) != 1:
@@ -312,17 +327,11 @@ requirements = re.findall(r'\.package\(url: "([^"]+)", from: "([^"]+)"\)', manif
 if len(requirements) != 1:
     sys.exit("check-manifest: the manifest of README.md does not ask for the package with url: and from:")
 url, version = requirements[0]
-# The version is that of the newest dated release heading, '## [x.y.z] - YYYY-MM-DD'. A heading
-# without a date, such as Unreleased, is passed over: it is a normal state between two releases.
-release = re.search(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$",
-                    open(changelog, encoding="utf-8").read(), re.M)
 problems = []
 if url != package_url:
     problems.append(f"README.md installs from {url}, the package's URL is {package_url}")
-if not release:
-    problems.append("CHANGELOG.md has no release heading of the form '## [version] - date'")
-elif version != release.group(1):
-    problems.append(f"README.md asks for version {version}, the newest release heading of CHANGELOG.md is {release.group(1)}")
+if version != newest:
+    problems.append(f"README.md asks for version {version}, the newest release heading of CHANGELOG.md is {newest}")
 # The build below runs for this Mac, so it cannot see an iOS or watchOS floor: compare them here.
 def version_tuple(text):
     return tuple(int(part) for part in text.split("."))
