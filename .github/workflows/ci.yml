@@ -89,6 +89,10 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
+      # comes after the step that selects Xcode.
+      - name: Restore the tools build
+        uses: ./.github/actions/tools-cache
       - name: Lint
         run: Scripts/lint.sh
       # A rule that never matches reports nothing, so the fixtures prove that each one fires.
@@ -155,6 +159,10 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
+      # comes after the step that selects Xcode.
+      - name: Restore the tools build
+        uses: ./.github/actions/tools-cache
       # The udid names the device, not a name and an OS: a hosted image can list a runtime with
       # no device in it, and the script creates the device then. It comes before the first
       # xcodebuild, because the script waits until the image lists the runtime.
@@ -248,6 +256,10 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
+      # comes after the step that selects Xcode.
+      - name: Restore the tools build
+        uses: ./.github/actions/tools-cache
       - name: Prepare the simulator
         env:
           DEVICE: ${{ matrix.device }}
@@ -320,6 +332,10 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
+      # comes after the step that selects Xcode.
+      - name: Restore the tools build
+        uses: ./.github/actions/tools-cache
       # The first launch on a simulator that is still booting can fail to install the test
       # runner, so the simulator is booted and ready before the tests start.
       - name: Prepare the simulator
@@ -433,6 +449,10 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
+      # comes after the step that selects Xcode.
+      - name: Restore the tools build
+        uses: ./.github/actions/tools-cache
       # A reader of Package.resolved that never fails looks like a clean tree, so it is tried first on
       # texts that it must reject.
       - name: Self-test of the reader of Package.resolved
@@ -452,6 +472,10 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
+      # comes after the step that selects Xcode.
+      - name: Restore the tools build
+        uses: ./.github/actions/tools-cache
       - name: Check the normalisation of the interface
         run: Scripts/check-api.sh --self-test
       - name: Check the mapping of the digester result
