@@ -15,7 +15,7 @@ let package = Package(
         .executable(name: "dmaction", targets: ["DMActionCLI"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/nikolay-dementiev/DMDevKit", exact: "1.0.0"),
+        .package(url: "https://github.com/nikolay-dementiev/DMDevKit", exact: "1.2.0"),
         // The name is explicit: without it the identity is the name of the folder, and a clone in another folder breaks.
         .package(name: "DMAction", path: ".."),
     ],
