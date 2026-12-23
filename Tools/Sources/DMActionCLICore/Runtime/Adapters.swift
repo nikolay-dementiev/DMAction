@@ -32,10 +32,27 @@ public protocol Waiter: Sendable {
     func wait(timeoutSeconds: Double) -> Bool
 }
 
+/// Waits for a length of time and nothing else.
+public protocol Pauser: Sendable {
+    /// Returns after `seconds`.
+    func pause(seconds: Double)
+}
+
 /// Makes a waiter for each run.
 public protocol WaiterFactory: Sendable {
     /// A fresh waiter that has not been signalled.
     func makeWaiter() -> any Waiter
+}
+
+/// A pause on a semaphore that nothing signals, so it ends at its deadline.
+public struct LivePauser: Pauser {
+    /// Creates the pauser.
+    public init() {}
+
+    /// Blocks the calling thread for `seconds`.
+    public func pause(seconds: Double) {
+        _ = DispatchSemaphore(value: 0).wait(timeout: .now() + seconds)
+    }
 }
 
 /// Threads of the system with a stack large enough for a long chain of attempts.

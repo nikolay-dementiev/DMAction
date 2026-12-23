@@ -463,7 +463,7 @@ swift run --quiet --package-path Tools dmaction --json run 'a.retry(1).fallbackT
   "schema": 2,
   "tool": {
     "name": "dmaction",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "command": "run",
   "arguments": [
@@ -483,6 +483,7 @@ swift run --quiet --package-path Tools dmaction --json run 'a.retry(1).fallbackT
     "attemptCount": 2,
     "deliveries": 1,
     "deliveredOnCallingThread": true,
+    "mapperCalls": null,
     "calls": [
       {
         "producer": "a",

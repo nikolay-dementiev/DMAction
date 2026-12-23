@@ -15,12 +15,16 @@ public struct RunCommand: Equatable, Sendable {
     public let mode: RunMode
     /// The seconds to wait for a delivery.
     public let timeoutSeconds: Double
+    /// The seconds after which the task of an async run is cancelled, or nil for no cancellation.
+    public let cancelAfterSeconds: Double?
     /// What the run must show.
     public let expectations: [Expectation]
 
     /// The request that the coordinator runs.
     public var request: RunRequest {
-        RunRequest(expression: parsed.expression, bindings: bindings, mode: mode, timeoutSeconds: timeoutSeconds)
+        RunRequest(
+            expression: parsed.expression, bindings: bindings, mode: mode, timeoutSeconds: timeoutSeconds,
+            cancelAfterSeconds: cancelAfterSeconds)
     }
 
     /// Reads the arguments that follow `run`, with `--json`, `--help` and `--` already taken off.
@@ -30,6 +34,7 @@ public struct RunCommand: Equatable, Sendable {
         var expectations: [Expectation] = []
         var mode = RunMode.call
         var timeout = defaultTimeoutSeconds
+        var cancelAfter: Double?
         var index = 0
         func value(for option: String) throws(UsageError) -> String {
             index += 1
@@ -45,6 +50,8 @@ public struct RunCommand: Equatable, Sendable {
                 expectations.append(try Expectation.parse(try value(for: argument)))
             case "--timeout":
                 timeout = try seconds(try value(for: argument))
+            case "--cancel-after":
+                cancelAfter = try cancelSeconds(try value(for: argument))
             case "--async":
                 mode = .async
             default:
@@ -55,11 +62,28 @@ public struct RunCommand: Equatable, Sendable {
             index += 1
         }
         guard let expression else { throw UsageError("run needs an expression") }
+        try checkCancellation(cancelAfter, mode: mode, timeout: timeout)
         let parsed = try ExpressionParser().parse(expression)
         let bindings = try ProducerBindings(bindings: producers, for: parsed)
         return RunCommand(
             expressionText: expression, parsed: parsed, bindings: bindings, mode: mode, timeoutSeconds: timeout,
-            expectations: expectations)
+            cancelAfterSeconds: cancelAfter, expectations: expectations)
+    }
+
+    /// A cancellation needs a task to cancel, and a deadline after it, or the run would end before it is seen.
+    private static func checkCancellation(_ cancelAfter: Double?, mode: RunMode, timeout: Double) throws(UsageError) {
+        guard let cancelAfter else { return }
+        guard mode == .async else { throw UsageError("--cancel-after works only with --async") }
+        guard cancelAfter < timeout else {
+            throw UsageError("--cancel-after must be below --timeout, or the run ends before the cancellation")
+        }
+    }
+
+    private static func cancelSeconds(_ text: String) throws(UsageError) -> Double {
+        guard let seconds = Double(text), seconds >= 0, seconds <= maximumTimeoutSeconds else {
+            throw UsageError("--cancel-after takes seconds from 0 up to 3600")
+        }
+        return seconds
     }
 
     private static func seconds(_ text: String) throws(UsageError) -> Double {

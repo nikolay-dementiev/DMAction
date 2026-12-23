@@ -8,7 +8,8 @@ final class ExpectationTests: XCTestCase {
     ) -> RunResult {
         RunResult(
             mode: .call, outcome: outcome, value: value, error: nil, attemptCount: attemptCount, deliveries: deliveries,
-            deliveredOnCallingThread: onCallingThread, calls: [], callsTotal: 0)
+            deliveredOnCallingThread: onCallingThread, calls: [], callsTotal: 0, mapperCalls: nil, cancelAfterSeconds: nil,
+            timeoutSeconds: 0)
     }
 
     private func held(_ argument: String, on run: RunResult, file: StaticString = #filePath, line: UInt = #line) throws -> Bool {
@@ -57,14 +58,33 @@ final class ExpectationTests: XCTestCase {
             "the actual value is null, not a guess")
     }
 
+    func test_evaluate_outcomeCancelled_holdsOnlyForACancelledRun() throws {
+        let cancelled = result(outcome: .cancelled, value: nil, attemptCount: nil, onCallingThread: nil)
+        XCTAssertTrue(try held("outcome=cancelled", on: cancelled), "a cancelled run shows it")
+        XCTAssertFalse(try held("outcome=failure", on: cancelled), "a cancelled run is not a failure")
+        XCTAssertFalse(try held("outcome=cancelled", on: result()), "a success is not cancelled")
+    }
+
+    func test_evaluate_mapperCalls_isANumberOrNullForCallSyntax() throws {
+        let async = RunResult(
+            mode: .async, outcome: .success, value: "ok", error: nil, attemptCount: 0, deliveries: 1,
+            deliveredOnCallingThread: nil, calls: [], callsTotal: 0, mapperCalls: 1,
+            cancelAfterSeconds: nil, timeoutSeconds: 0)
+        XCTAssertTrue(try held("mapperCalls=1", on: async), "the number of calls of the mapper")
+        XCTAssertFalse(try held("mapperCalls=2", on: async), "another number does not hold")
+        XCTAssertTrue(try held("mapperCalls=null", on: result()), "call syntax has no mapper")
+        XCTAssertFalse(try held("mapperCalls=0", on: result()), "no mapper is not zero calls of it")
+        XCTAssertEqual(usage("mapperCalls=x"), UsageError("--expect mapperCalls takes a number or null"), "a bad value")
+    }
+
     // MARK: - Mistakes of the call
 
     func test_parse_mistakes_areUsageErrors() {
-        let keys = "outcome value attemptCount deliveries deliveredOnCallingThread"
+        let keys = "outcome value attemptCount deliveries deliveredOnCallingThread mapperCalls"
         XCTAssertEqual(usage("outcome"), UsageError("--expect takes <key>=<value>"), "no equals sign")
         XCTAssertEqual(usage("colour=red"), UsageError("unknown --expect key 'colour'; keys are \(keys)"), "an unknown key")
-        XCTAssertEqual(usage("outcome=done"), UsageError("--expect outcome takes success, failure or stalled"),
-            "an unknown outcome")
+        XCTAssertEqual(usage("outcome=done"), UsageError("--expect outcome takes success, failure, stalled or cancelled"),
+            "an unknown outcome names all four")
         XCTAssertEqual(usage("deliveries=x"), UsageError("--expect deliveries takes a number"), "deliveries is a number")
         XCTAssertEqual(usage("deliveries=-1"), UsageError("--expect deliveries takes a number"), "and not a negative one")
         XCTAssertEqual(usage("attemptCount=x"), UsageError("--expect attemptCount takes a number or null"), "a label or null")

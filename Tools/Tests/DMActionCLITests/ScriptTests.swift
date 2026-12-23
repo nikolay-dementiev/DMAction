@@ -37,6 +37,31 @@ final class ScriptTests: XCTestCase {
             parse("later:ok:cached")?.entries, [ScriptEntry(kind: .laterOK, text: "cached")], "later:ok keeps its text")
     }
 
+    func test_parse_later_takesAnOptionalPauseBeforeTheOutcome() {
+        XCTAssertEqual(
+            parse("later:2")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 2)],
+            "a pause alone is a later success")
+        XCTAssertEqual(
+            parse("later:2:ok")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 2)], "a pause, then ok")
+        XCTAssertEqual(
+            parse("later:0.5:fail:boom")?.entries, [ScriptEntry(kind: .laterFail, text: "boom", delaySeconds: 0.5)],
+            "a pause, a failure and its text")
+        XCTAssertEqual(
+            parse("later:0")?.entries, [ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 0)], "0 is a pause of none")
+        XCTAssertEqual(
+            parse("later:ok:5")?.entries, [ScriptEntry(kind: .laterOK, text: "5")],
+            "a number behind the outcome is a text, not a pause")
+    }
+
+    func test_parse_laterPause_mustBeInRangeAndBeFollowedByAnOutcome() {
+        let range = "later takes seconds from 0 up to 3600 in 'a'"
+        for text in ["later:-1", "later:3600.5", "later:nan", "later:inf"] {
+            assertUsage(text, range)
+        }
+        assertUsage("later:2:maybe", "unknown script entry 'later:2:maybe' in 'a'; entries are ok fail later twice hold")
+        XCTAssertNotNil(parse("later:3600"), "3600 is the longest pause")
+    }
+
     func test_parse_twiceAndHold_takeNoText() {
         XCTAssertEqual(
             parse("twice,hold")?.entries, [ScriptEntry(kind: .twice, text: nil), ScriptEntry(kind: .hold, text: nil)],
@@ -69,6 +94,7 @@ final class ScriptTests: XCTestCase {
     func test_entry_playedAndDefaults_followTheDocumentedNames() {
         XCTAssertEqual(ScriptEntry(kind: .laterOK, text: "x").played, "later:ok", "played has no text, later success")
         XCTAssertEqual(ScriptEntry(kind: .laterFail, text: "x").played, "later:fail", "played has no text, later failure")
+        XCTAssertEqual(ScriptEntry(kind: .laterOK, text: nil, delaySeconds: 2).played, "later:ok", "played has no pause")
         XCTAssertEqual(ScriptEntry(kind: .twice, text: nil).successValue, "ok", "a success without a text has the value ok")
         XCTAssertEqual(ScriptEntry(kind: .fail, text: nil).failureMessage, "fail", "a failure without a text has the error fail")
         XCTAssertEqual(ScriptEntry(kind: .ok, text: "cached").successValue, "cached", "a text is the value")

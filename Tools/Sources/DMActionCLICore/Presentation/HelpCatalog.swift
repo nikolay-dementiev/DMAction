@@ -36,7 +36,8 @@ public enum HelpCatalog {
 
     /// The text of `dmaction run --help`.
     public static let runHelp = """
-        usage: dmaction run <expression> --producer <name>=<script>... [--async] [--timeout <seconds>] [--expect <key>=<value>]...
+        usage: dmaction run <expression> --producer <name>=<script>... [--async] [--cancel-after <seconds>] \
+        [--timeout <seconds>] [--expect <key>=<value>]...
 
         Builds the action of the expression with the library's own retry and fallbackTo, runs it, and shows what the
         library delivered. Nothing is computed by dmaction: a label, an order or a thread comes from the library.
@@ -48,18 +49,25 @@ public enum HelpCatalog {
                      the last repeating. A text cannot hold a comma. The name and the script are split at the first =.
                        ok[:text]         completes with a success on the calling thread, during the call
                        fail[:text]       completes with a failure the same way
-                       later[:ok|:fail][:text]   completes from another thread
+                       later[:<seconds>][:ok|:fail][:text]   completes from another thread, after that many seconds
+                                         when given (0 up to 3600)
                        twice             completes with a success twice (the library delivers once)
                        hold              never completes: the run stalls
                      A success without a text has the value ok, a failure the error fail.
         --async      runs runAsync instead of call syntax.
+        --cancel-after  only with --async: cancels the task of runAsync after that many seconds, from 0 up to 3600 and
+                     below --timeout. 0 cancels it before the call, so no producer starts. The run is cancelled when the
+                     library throws CancellationError to the caller (a producer that fails with an error of its own is
+                     a failure). It is then watched until --timeout, to show what the library does after the
+                     cancellation, so a cancelled run lasts until --timeout: a smaller --timeout makes it short.
         --timeout    seconds to wait for a delivery, above 0 and up to 3600, default 2. A run that delivered and returned
                      does not wait. At the deadline the run is stalled, also when producers complete without end.
-        --expect     a fact the run must show, key=value. Keys: outcome (success, failure, stalled), value, attemptCount
-                     (a number, or null for no label), deliveries, deliveredOnCallingThread (true, false). A fact that
-                     the run does not have is null and does not match a value.
+        --expect     a fact the run must show, key=value. Keys: outcome (success, failure, stalled, cancelled), value,
+                     attemptCount (a number, or null for no label), deliveries, deliveredOnCallingThread (true, false),
+                     mapperCalls (how often the mapper of runAsync ran; null in call syntax). A fact that the run does
+                     not have is null and does not match a value.
 
-        A failed or stalled run is a result: it ends 0 when every --expect holds.
+        A failed, stalled or cancelled run is a result: it ends 0 when every --expect holds.
         exit status:
         \(exitTable)
         """

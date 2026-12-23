@@ -31,6 +31,9 @@ public enum ResultRenderer {
         guard result.outcome != .stalled else {
             return "stalled: nothing was delivered"
         }
+        guard result.outcome != .cancelled else {
+            return cancelledSummary(of: result)
+        }
         var parts: [String] = []
         if result.outcome == .success {
             parts.append("success \(quoted(result.value ?? ""))")
@@ -44,6 +47,24 @@ public enum ResultRenderer {
             parts.append(onCallingThread ? "on the calling thread" : "on another thread")
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// Names the time of the cancellation and the time the run was observed until. That no producer was called is said
+    /// only when the record shows it.
+    private static func cancelledSummary(of result: RunResult) -> String {
+        let after = result.cancelAfterSeconds ?? 0
+        var parts = [after == 0 ? "cancelled before the call" : "cancelled after \(seconds(after)) s"]
+        parts.append(result.deliveries == 1 ? "delivered once" : "delivered \(result.deliveries) times")
+        if after == 0, result.callsTotal == 0 {
+            parts.append("no producer was called")
+        }
+        parts.append("observed until the deadline (\(seconds(result.timeoutSeconds)) s)")
+        return parts.joined(separator: ", ")
+    }
+
+    /// A whole number without a fraction, as the person typed it, else the shortest text of the number.
+    private static func seconds(_ value: Double) -> String {
+        value == value.rounded() && abs(value) < 1e9 ? "\(Int(value))" : "\(value)"
     }
 
     private static func describe(_ call: CallRecord) -> String {
@@ -87,6 +108,7 @@ public enum ResultRenderer {
             "\"attemptCount\":\(result.attemptCount.map { "\($0)" } ?? "null")",
             "\"deliveries\":\(result.deliveries)",
             "\"deliveredOnCallingThread\":\(result.deliveredOnCallingThread.map { "\($0)" } ?? "null")",
+            "\"mapperCalls\":\(result.mapperCalls.map { "\($0)" } ?? "null")",
             "\"calls\":[\(calls.joined(separator: ","))]",
             "\"callsTotal\":\(result.callsTotal)",
             "\"expectations\":[\(checks.joined(separator: ","))]"

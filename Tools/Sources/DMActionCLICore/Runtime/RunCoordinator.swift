@@ -1,4 +1,5 @@
 import DMAction
+import os
 
 /// What to run.
 public struct RunRequest: Sendable {
@@ -10,13 +11,19 @@ public struct RunRequest: Sendable {
     public let mode: RunMode
     /// How long to wait for a delivery, in seconds.
     public let timeoutSeconds: Double
+    /// After how many seconds the task of an async run is cancelled, or nil for never.
+    public let cancelAfterSeconds: Double?
 
     /// Creates the request.
-    public init(expression: ActionExpression, bindings: ProducerBindings, mode: RunMode, timeoutSeconds: Double) {
+    public init(
+        expression: ActionExpression, bindings: ProducerBindings, mode: RunMode, timeoutSeconds: Double,
+        cancelAfterSeconds: Double? = nil
+    ) {
         self.expression = expression
         self.bindings = bindings
         self.mode = mode
         self.timeoutSeconds = timeoutSeconds
+        self.cancelAfterSeconds = cancelAfterSeconds
     }
 }
 
@@ -26,12 +33,17 @@ public struct RunCoordinator: Sendable {
     private let threads: any ThreadStarter
     private let identity: any ThreadIdentity
     private let waiters: any WaiterFactory
+    private let pauser: any Pauser
 
-    /// Creates the coordinator.
-    public init(threads: any ThreadStarter, identity: any ThreadIdentity, waiters: any WaiterFactory) {
+    /// Creates the coordinator. The pauser waits out the pause of a `later` entry.
+    public init(
+        threads: any ThreadStarter, identity: any ThreadIdentity, waiters: any WaiterFactory,
+        pauser: any Pauser
+    ) {
         self.threads = threads
         self.identity = identity
         self.waiters = waiters
+        self.pauser = pauser
     }
 
     /// Runs the request. It returns when the run delivered and its call returned, or at the deadline.
@@ -41,18 +53,18 @@ public struct RunCoordinator: Sendable {
         switch request.mode {
         case .call:
             startCall(request, record: record)
+            _ = waiter.wait(timeoutSeconds: request.timeoutSeconds)
         case .async:
-            startAsync(request, record: record)
+            observeAsync(request, record: record, waiter: waiter)
         }
-        _ = waiter.wait(timeoutSeconds: request.timeoutSeconds)
-        return result(of: record.close(), mode: request.mode)
+        return result(of: record.close(), request: request)
     }
 
     // MARK: - Starting
 
     private func startCall(_ request: RunRequest, record: RunRecord) {
         let identity = identity
-        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads)
+        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads, pauser: pauser)
         let expression = request.expression
         threads.start {
             record.noteCallingThread(identity.current())
@@ -64,15 +76,47 @@ public struct RunCoordinator: Sendable {
         }
     }
 
-    private func startAsync(_ request: RunRequest, record: RunRecord) {
-        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads)
+    /// Starts the task, cancels it when the request says so, and waits as the request needs.
+    ///
+    /// A run that was cancelled is observed until the timeout, not until its first delivery: the throw of the library is
+    /// that delivery, and what the library does after it (a retry, a late completion) is what the run is there to show.
+    /// That wait is on a waiter of its own, which nothing signals.
+    private func observeAsync(_ request: RunRequest, record: RunRecord, waiter: any Waiter) {
+        let gate = StartGate()
+        let task = startAsync(request, record: record, gate: gate)
+        guard let cancelAfter = request.cancelAfterSeconds else {
+            gate.open()
+            _ = waiter.wait(timeoutSeconds: request.timeoutSeconds)
+            return
+        }
+        if cancelAfter == 0 {
+            // The task is cancelled before it runs a line, so the library sees it cancelled when the call starts.
+            task.cancel()
+            gate.open()
+        } else {
+            gate.open()
+            if waiter.wait(timeoutSeconds: cancelAfter) { return }
+            task.cancel()
+        }
+        _ = waiters.makeWaiter().wait(timeoutSeconds: request.timeoutSeconds - cancelAfter)
+    }
+
+    private func startAsync(_ request: RunRequest, record: RunRecord, gate: StartGate) -> Task<Void, Never> {
+        let producers = ScriptedProducers(bindings: request.bindings, record: record, threads: threads, pauser: pauser)
         let expression = request.expression
-        Task.detached {
+        return Task.detached {
+            await gate.wait()
             let action = Self.build(expression, producers: producers)
             do {
-                let outcome = try await action.runAsync { String(describing: $0) }
+                let outcome = try await action.runAsync { value in
+                    record.noteMapperCall()
+                    return String(describing: value)
+                }
                 record.noteDelivery(
                     .success(value: outcome.value, attemptCount: outcome.attemptCount), on: nil, endsTheCall: true)
+            } catch let cancellation as CancellationError {
+                record.noteDelivery(
+                    .cancelled(message: String(describing: cancellation)), on: nil, endsTheCall: true)
             } catch {
                 record.noteDelivery(.failure(message: Self.message(of: error)), on: nil, endsTheCall: true)
             }
@@ -111,7 +155,8 @@ public struct RunCoordinator: Sendable {
         (error as? ScriptedFailure)?.message ?? String(describing: error)
     }
 
-    private func result(of snapshot: RunRecord.Snapshot, mode: RunMode) -> RunResult {
+    private func result(of snapshot: RunRecord.Snapshot, request: RunRequest) -> RunResult {
+        let mode = request.mode
         var outcome = RunOutcome.stalled
         var value: String?
         var error: String?
@@ -121,6 +166,8 @@ public struct RunCoordinator: Sendable {
             (outcome, value, label) = (.success, delivered, attemptCount)
         case .failure(let message)?:
             (outcome, error) = (.failure, message)
+        case .cancelled(let message)?:
+            (outcome, error) = (.cancelled, message)
         case nil:
             break
         }
@@ -130,6 +177,38 @@ public struct RunCoordinator: Sendable {
         }
         return RunResult(
             mode: mode, outcome: outcome, value: value, error: error, attemptCount: label, deliveries: snapshot.deliveries,
-            deliveredOnCallingThread: onCallingThread, calls: snapshot.calls, callsTotal: snapshot.callsTotal)
+            deliveredOnCallingThread: onCallingThread, calls: snapshot.calls, callsTotal: snapshot.callsTotal,
+            mapperCalls: mode == .async ? snapshot.mapperCalls : nil, cancelAfterSeconds: request.cancelAfterSeconds,
+            timeoutSeconds: request.timeoutSeconds)
+    }
+}
+
+/// Holds a task at its first line until the coordinator has decided whether the task starts cancelled.
+private final class StartGate: Sendable {
+    private struct State {
+        var isOpen = false
+        var waiting: CheckedContinuation<Void, Never>?
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func open() {
+        let waiting = state.withLock { state -> CheckedContinuation<Void, Never>? in
+            state.isOpen = true
+            defer { state.waiting = nil }
+            return state.waiting
+        }
+        waiting?.resume()
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let ready = state.withLock { state -> Bool in
+                if state.isOpen { return true }
+                state.waiting = continuation
+                return false
+            }
+            if ready { continuation.resume() }
+        }
     }
 }

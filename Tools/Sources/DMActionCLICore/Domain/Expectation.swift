@@ -12,7 +12,7 @@ public enum ExpectationValue: Equatable, Sendable {
 
 /// The facts of a run that `--expect` can name.
 public enum ExpectationKey: String, CaseIterable, Sendable {
-    /// `success`, `failure` or `stalled`.
+    /// `success`, `failure`, `stalled` or `cancelled`.
     case outcome
     /// The value of a success.
     case value
@@ -22,6 +22,8 @@ public enum ExpectationKey: String, CaseIterable, Sendable {
     case deliveries
     /// Whether the consumer ran on the thread that made the call.
     case deliveredOnCallingThread
+    /// How many times the mapper of `runAsync` was called, or `null` in call syntax.
+    case mapperCalls
 
     /// The fact in a result.
     func actual(in result: RunResult) -> ExpectationValue {
@@ -31,6 +33,7 @@ public enum ExpectationKey: String, CaseIterable, Sendable {
         case .attemptCount: result.attemptCount.map(ExpectationValue.number) ?? .null
         case .deliveries: .number(UInt(result.deliveries))
         case .deliveredOnCallingThread: result.deliveredOnCallingThread.map(ExpectationValue.flag) ?? .null
+        case .mapperCalls: result.mapperCalls.map { ExpectationValue.number(UInt($0)) } ?? .null
         }
     }
 }
@@ -77,15 +80,15 @@ public struct Expectation: Equatable, Sendable {
         switch key {
         case .outcome:
             guard RunOutcome(rawValue: text) != nil else {
-                throw UsageError("--expect outcome takes success, failure or stalled")
+                throw UsageError("--expect outcome takes success, failure, stalled or cancelled")
             }
             return .text(text)
         case .value:
             return .text(text)
-        case .attemptCount:
+        case .attemptCount, .mapperCalls:
             if text == "null" { return .null }
             guard let number = UInt(text) else {
-                throw UsageError("--expect attemptCount takes a number or null")
+                throw UsageError("--expect \(key.rawValue) takes a number or null")
             }
             return .number(number)
         case .deliveries:
