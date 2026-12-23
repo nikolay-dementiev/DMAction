@@ -81,11 +81,25 @@ jobs:
         run: |
           set -o pipefail
           .dmdevkit/Sources/devkit/Resources/run.sh ci-changes "$EVENT" "$BASE" "$REF" | tee -a "$GITHUB_OUTPUT"
-  lint:
+  # The small macOS checks, in one job: each of them took a macOS machine of its own, and one that
+  # GitHub never gave a machine to made the whole run red. They run one after the other on one
+  # machine; a red check does not hide the ones after it, and the job is red when any of them is.
+  # The name of every step begins with the check it belongs to. The setup ends with the step
+  # `ready`: a check starts only when the setup worked, and not when the run was cancelled.
+  #
+  # What each check writes, and why the next one does not read it (a step reads the checkout as git
+  # lists it, never what an earlier step left in it): lint writes Tools/.build and
+  # $RUNNER_TEMP/DerivedData, which only its analyzer step reads; api writes .build/checkouts, the
+  # DMCore checkout that check-api compiles first; docs writes $RUNNER_TEMP/DerivedData-docs, a folder
+  # of its own because a documentation build over the build of the analyzer would not start from
+  # nothing; snippets writes only under .build/check-snippets*; consumer writes only under
+  # .build/check-manifest, in copies of the tracked files. The order puts the check that fails most
+  # often and costs least first.
+  checks:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.light != 'skip' }}
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,26 +109,34 @@ jobs:
       # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
       # comes after the step that selects Xcode.
       - name: Restore the tools build
+        id: ready
         uses: ./.github/actions/tools-cache
-      - name: Lint
+      - name: "Lint: Run the linter"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: Scripts/lint.sh
       # A rule that never matches reports nothing, so the fixtures prove that each one fires.
-      - name: Check that the lint rules fire
+      - name: "Lint: Check that the lint rules fire"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: Scripts/check-lint-contract.sh
       # Two runs at once on one checkout must not break each other while the tool is fetched.
-      - name: Check that the lint tool is fetched safely
+      - name: "Lint: Check that the lint tool is fetched safely"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: Scripts/check-lint-tool.sh
       # The scripts that forward to devkit are code that nothing else tests: one that dropped its
       # arguments or its status would pass every other check. This step runs devkit itself and not
       # Scripts/check-wrappers.sh: that wrapper is one of the scripts checked, and one that
       # forwarded to another command would turn the step into that command and leave it green.
-      - name: Check that the wrappers forward to devkit
+      - name: "Lint: Check that the wrappers forward to devkit"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: swift run --quiet --package-path Tools devkit check-wrappers
       # Every command that a script of this repository forwards to has an example in the README.
-      - name: Check the command line section of the README
+      - name: "Lint: Check the command line section of the README"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: swift run --quiet --package-path Tools devkit check-cli-docs
       # The analyzer rules, unused_import among them, read the compiler invocations of a full build.
-      - name: Build the library for the analyzer
+      - name: "Lint: Build the library for the analyzer"
+        id: analyzer-build
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           xcodebuild build \
             -scheme DMAction \
@@ -123,8 +145,110 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             > "$RUNNER_TEMP/build.log" 2>&1 \
             || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
-      - name: Run the analyzer rules
+      # The log of a build that failed is no input for the rules.
+      - name: "Lint: Run the analyzer rules"
+        if: ${{ !cancelled() && steps.analyzer-build.outcome == 'success' }}
         run: Scripts/lint.sh --analyze "$RUNNER_TEMP/build.log"
+      - name: "API: Check the normalisation of the interface"
+        id: api-normalisation
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: Scripts/check-api.sh --self-test
+      - name: "API: Check the mapping of the digester result"
+        id: api-mapping
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: Scripts/check-api-digester.sh --self-test
+      # The interface text depends on the compiler: this job and the baseline use Xcode 26.6. The
+      # comparison runs only when the two self-tests above passed: a normalisation that is broken
+      # would judge the interface wrongly.
+      - name: "API: Public interface against the baseline"
+        if: ${{ !cancelled() && steps.api-normalisation.outcome == 'success' && steps.api-mapping.outcome == 'success' }}
+        run: Scripts/check-api.sh
+      # What the pull request removes, changes or adds in the baseline, for the reviewer. The
+      # comparison above is the one that fails; this step fails only when it cannot compare. The
+      # command indents the text as a code block: a line of a fork's baseline could close a fence.
+      - name: "API: Write the interface delta against the base to the job summary"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          Scripts/check-api.sh --since "$BASE_SHA" --summary >> "$GITHUB_STEP_SUMMARY"
+      # What swift-api-digester finds against the last release, for the reviewer. It blocks at the
+      # release (Scripts/check-release.sh), not here: a break is information on a pull request, and
+      # this step fails only when it cannot compare. The baseline is the newest dated heading of the
+      # changelog that has a tag on origin, because a release pull request has its heading before
+      # its tag. The text is indented as a code block: a line of a fork's source could close a fence.
+      - name: "API: Write what the digester finds against the last release to the job summary"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
+        run: |
+          # The release headings, newest first, read with the one strict rule of DMDevKit: a
+          # heading that is malformed ends the command with status 1 and leaves half a list, which
+          # must not become a baseline. The list is read before the loop, because a failure inside
+          # `< <(...)` is not seen by `set -e`.
+          releases_status=0
+          releases="$(Scripts/check-release.sh --releases CHANGELOG.md)" || releases_status=$?
+          if [ "$releases_status" -ne 0 ]; then
+            echo "The release headings of CHANGELOG.md could not be read (status $releases_status)." >&2
+            exit "$releases_status"
+          fi
+          baseline=""
+          while IFS=' ' read -r version _; do
+            listed=0
+            git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null 2> "$RUNNER_TEMP/ls-remote.err" || listed=$?
+            # Status 2 is a tag that origin does not have; any other status is an origin that cannot
+            # be asked, and an older release must not be taken for the baseline then.
+            case "$listed" in
+              0)
+                baseline="$version"
+                break
+                ;;
+              2) ;;
+              *)
+                cat "$RUNNER_TEMP/ls-remote.err" >&2
+                exit 2
+                ;;
+            esac
+          done <<< "$releases"
+          if [ -z "$baseline" ]; then
+            echo "No dated heading of CHANGELOG.md has a tag on origin, so there is no release to compare with." >&2
+            exit 2
+          fi
+          git fetch --no-tags --depth=1 origin "refs/tags/$baseline:refs/tags/$baseline"
+          status=0
+          Scripts/check-api-digester.sh "$baseline" > "$RUNNER_TEMP/digest.txt" 2>&1 || status=$?
+          {
+            echo "### Public API against $baseline, by swift-api-digester"
+            echo
+            sed 's/^/    /' "$RUNNER_TEMP/digest.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            0 | 1) ;;
+            *)
+              cat "$RUNNER_TEMP/digest.txt" >&2
+              exit "$status"
+              ;;
+          esac
+      # A broken symbol link is a warning to DocC and an error here.
+      - name: "Docs: Build the documentation"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
+          xcodebuild docbuild \
+            -scheme DMAction \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData-docs" \
+            OTHER_DOCC_FLAGS="--warnings-as-errors"
+      - name: "Snippets: Compile the Swift examples of the documents and the doc comments"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: Scripts/check-snippets.sh
+      # A reader of Package.resolved that never fails looks like a clean tree, so it is tried first on
+      # texts that it must reject.
+      - name: "Consumer: Self-test of the reader of Package.resolved"
+        id: consumer-self-test
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: Scripts/check-manifest.sh --self-test
+      - name: "Consumer: Manifest, installation by version, consumer fixture, rejected shapes"
+        if: ${{ !cancelled() && steps.consumer-self-test.outcome == 'success' }}
+        run: Scripts/check-manifest.sh
 
   test:
     needs: changes
@@ -266,6 +390,7 @@ jobs:
       # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
       # comes after the step that selects Xcode.
       - name: Restore the tools build
+        id: ready
         uses: ./.github/actions/tools-cache
       - name: Prepare the simulator
         env:
@@ -303,6 +428,20 @@ jobs:
       # files must be in the result bundle, run and passed.
       - name: Check the test count
         run: Scripts/count-tests.sh --label watchOS "$RUNNER_TEMP/DMAction-watchOS.xcresult" 'Tests/DMActionTests/*.swift'
+      # A run continues on whichever thread completes an attempt. The suite runs once more under the
+      # Thread Sanitizer, on the host, where it is fastest. SwiftPM builds it in .build of the
+      # checkout, which no other step of this job uses (xcodebuild writes to DerivedData). This is the
+      # one build for the Mac, so it also holds the library and its tests to warnings as errors there.
+      # SwiftPM drops the flag for a dependency that it takes by URL.
+      - name: "Thread Sanitizer: Test the library"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: swift test --sanitize=thread -Xswiftc -warnings-as-errors
+      # The command line of Tools/ runs the library too, and its end-to-end tests run the sanitized
+      # binary. Tools/.build is the tools cache, which the job saves when it ends: a build with the
+      # sanitizer in it would be what the next job restores, so this build goes to a folder of its own.
+      - name: "Thread Sanitizer: Test the command line"
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: swift test --package-path Tools --scratch-path "$RUNNER_TEMP/tools-thread-sanitizer" --sanitize=thread -Xswiftc -warnings-as-errors
       - name: Upload the result bundle
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -389,168 +528,3 @@ jobs:
           name: example-xcresult-${{ matrix.runner }}
           path: ${{ runner.temp }}/example.xcresult
           retention-days: 7
-
-  docs:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.light != 'skip' }}
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      # A broken symbol link is a warning to DocC and an error here.
-      - name: Build the documentation
-        run: |
-          xcodebuild docbuild \
-            -scheme DMAction \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            OTHER_DOCC_FLAGS="--warnings-as-errors"
-
-  snippets:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.light != 'skip' }}
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      - name: Compile the Swift examples of the documents and the doc comments
-        run: Scripts/check-snippets.sh
-
-  thread-sanitizer:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.heavy != 'skip' }}
-    # A run continues on whichever thread completes an attempt. The suite runs once more
-    # under the Thread Sanitizer, on the host, where it is fastest.
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      # This is the one build for the Mac, so it also holds the library and its tests to warnings
-      # as errors there. SwiftPM drops the flag for a dependency that it takes by URL.
-      - name: Test with the Thread Sanitizer
-        run: swift test --sanitize=thread -Xswiftc -warnings-as-errors
-      # The command line of Tools/ runs the library too, and its end-to-end tests run the sanitized binary.
-      - name: Test the command line with the Thread Sanitizer
-        run: swift test --package-path Tools --sanitize=thread -Xswiftc -warnings-as-errors
-
-  consumer:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.light != 'skip' }}
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
-      # comes after the step that selects Xcode.
-      - name: Restore the tools build
-        uses: ./.github/actions/tools-cache
-      # A reader of Package.resolved that never fails looks like a clean tree, so it is tried first on
-      # texts that it must reject.
-      - name: Self-test of the reader of Package.resolved
-        run: Scripts/check-manifest.sh --self-test
-      - name: Manifest, installation by version, consumer fixture, rejected shapes
-        run: Scripts/check-manifest.sh
-
-  api:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.light != 'skip' }}
-    # The interface text depends on the compiler: this job and the baseline use Xcode 26.6.
-    runs-on: macos-26
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
-      # comes after the step that selects Xcode.
-      - name: Restore the tools build
-        uses: ./.github/actions/tools-cache
-      - name: Check the normalisation of the interface
-        run: Scripts/check-api.sh --self-test
-      - name: Check the mapping of the digester result
-        run: Scripts/check-api-digester.sh --self-test
-      - name: Public interface against the baseline
-        run: Scripts/check-api.sh
-      # What the pull request removes, changes or adds in the baseline, for the reviewer. The
-      # comparison above is the one that fails; this step fails only when it cannot compare. The
-      # command indents the text as a code block: a line of a fork's baseline could close a fence.
-      - name: Write the interface delta against the base to the job summary
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          Scripts/check-api.sh --since "$BASE_SHA" --summary >> "$GITHUB_STEP_SUMMARY"
-      # What swift-api-digester finds against the last release, for the reviewer. It blocks at the
-      # release (Scripts/check-release.sh), not here: a break is information on a pull request, and
-      # this step fails only when it cannot compare. The baseline is the newest dated heading of the
-      # changelog that has a tag on origin, because a release pull request has its heading before
-      # its tag. The text is indented as a code block: a line of a fork's source could close a fence.
-      - name: Write what the digester finds against the last release to the job summary
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: |
-          # The release headings, newest first, read with the one strict rule of DMDevKit: a
-          # heading that is malformed ends the command with status 1 and leaves half a list, which
-          # must not become a baseline. The list is read before the loop, because a failure inside
-          # `< <(...)` is not seen by `set -e`.
-          releases_status=0
-          releases="$(Scripts/check-release.sh --releases CHANGELOG.md)" || releases_status=$?
-          if [ "$releases_status" -ne 0 ]; then
-            echo "The release headings of CHANGELOG.md could not be read (status $releases_status)." >&2
-            exit "$releases_status"
-          fi
-          baseline=""
-          while IFS=' ' read -r version _; do
-            listed=0
-            git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null 2> "$RUNNER_TEMP/ls-remote.err" || listed=$?
-            # Status 2 is a tag that origin does not have; any other status is an origin that cannot
-            # be asked, and an older release must not be taken for the baseline then.
-            case "$listed" in
-              0)
-                baseline="$version"
-                break
-                ;;
-              2) ;;
-              *)
-                cat "$RUNNER_TEMP/ls-remote.err" >&2
-                exit 2
-                ;;
-            esac
-          done <<< "$releases"
-          if [ -z "$baseline" ]; then
-            echo "No dated heading of CHANGELOG.md has a tag on origin, so there is no release to compare with." >&2
-            exit 2
-          fi
-          git fetch --no-tags --depth=1 origin "refs/tags/$baseline:refs/tags/$baseline"
-          status=0
-          Scripts/check-api-digester.sh "$baseline" > "$RUNNER_TEMP/digest.txt" 2>&1 || status=$?
-          {
-            echo "### Public API against $baseline, by swift-api-digester"
-            echo
-            sed 's/^/    /' "$RUNNER_TEMP/digest.txt"
-          } >> "$GITHUB_STEP_SUMMARY"
-          case "$status" in
-            0 | 1) ;;
-            *)
-              cat "$RUNNER_TEMP/digest.txt" >&2
-              exit "$status"
-              ;;
-          esac
