@@ -206,6 +206,10 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/DMAction.xcresult" \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             SWIFT_SUPPRESS_WARNINGS=NO
+      # A run that lost a test class, or skipped tests, passes the step above. So every test
+      # method of the test files must be in the result bundle, run and passed.
+      - name: Check the test count
+        run: Scripts/count-tests.sh --label iOS "$RUNNER_TEMP/DMAction.xcresult" 'Tests/DMActionTests/*.swift'
       - name: Coverage
         if: ${{ matrix.release-and-coverage }}
         run: Scripts/coverage-gate.sh "$RUNNER_TEMP/DMAction.xcresult"
