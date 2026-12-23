@@ -73,6 +73,13 @@ are evaluated by Swift Package Manager, and `project.yml` by XcodeGen.
 runs with your rights. Before you run the checks on someone else's branch, read what that branch
 changes in those files.
 
+GitHub sometimes gives a macOS job no machine, and the CI run turns red without a fault of the
+branch. The workflow `CI retry` (`.github/workflows/ci-retry-caller.yml`) runs after a failed CI run
+and calls the reusable workflow of DMDevKit that tells such a run from a real failure. It is a dry
+run for now: it starts nothing, and its decision and the table of the jobs are in the job summary of
+its own run in the Actions tab. A pull request that changes the file runs it on a fixed run that lost
+jobs.
+
 ## The tools
 
 `Scripts/lint.sh`, `Scripts/check-lint-contract.sh`, `Scripts/check-lint-tool.sh`,
