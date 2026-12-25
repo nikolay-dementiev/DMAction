@@ -75,10 +75,13 @@ changes in those files.
 
 GitHub sometimes gives a macOS job no machine, and the CI run turns red without a fault of the
 branch. The workflow `CI retry` (`.github/workflows/ci-retry-caller.yml`) runs after a failed CI run
-and calls the reusable workflow of DMDevKit that tells such a run from a real failure. It is a dry
-run for now: it starts nothing, and its decision and the table of the jobs are in the job summary of
-its own run in the Actions tab. A pull request that changes the file runs it on a fixed run that lost
-jobs.
+and calls the reusable workflow of DMDevKit that tells such a run from a real failure. It is live:
+when a run lost jobs only for want of a machine, it starts exactly those jobs again, at most 3 times
+for one run. It never touches a real failure, a cancelled run or a release run, and it changes no
+code, secret or pull request; its decision and the table of the jobs are in the job summary of its
+own run in the Actions tab. To switch it off, set `dry-run: true` in the job `retry` of the file; a
+dry run starts nothing. A pull request that changes the file runs the call as a dry run on a fixed run
+that lost jobs.
 
 ## The tools
 
