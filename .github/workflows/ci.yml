@@ -71,6 +71,8 @@ jobs:
       # hexadecimal characters, such as a tag or a branch, would run whatever it names at the time.
       - name: Check that the release workflow pins what it calls
         run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-pins .github/workflows/release.yml
+      - name: Check the caller of the retry workflow
+        run: .dmdevkit/Sources/devkit/Resources/run.sh ci-changes --check-retry-caller .github/workflows/ci-retry-caller.yml
       - name: Decide which jobs run
         id: decide
         env:
