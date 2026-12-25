@@ -1,9 +1,12 @@
 name: CI retry
 
-# A dry run: after a failed CI run this calls the reusable workflow of DMDevKit, whose job summary shows what it would do
-# when GitHub gave some macOS jobs no machine, and nothing is started. `retry` runs after a CI run that failed; `trial` runs on a
-# pull request that changes this file, on a fixed run that lost jobs, so that the call runs before it is merged. Turning the call
-# live is a change of its own. `devkit ci-changes --check-retry-caller` proves this file in the job `changes` of ci.yml.
+# After a failed CI run this calls the reusable workflow of DMDevKit. When GitHub gave some macOS jobs no
+# machine, it starts exactly those jobs again, at most 3 times for one run. A real failure, a cancelled run
+# and a release run are left alone, and nothing else is changed: no code, no secret, no pull request.
+# `retry` runs after a CI run that failed and is live. `trial` runs on a pull request that changes this
+# file, on a fixed run that lost jobs, and stays a dry run: it starts nothing. To switch the retry off, set
+# `dry-run: true` in `retry`. `devkit ci-changes --check-retry-caller` proves this file in the job `changes`
+# of ci.yml.
 on:
   workflow_run:
     workflows: [CI]
@@ -16,12 +19,12 @@ permissions:
 jobs:
   retry:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
-    uses: nikolay-dementiev/DMDevKit/.github/workflows/ci-retry.yml@2ca33ea52bd08d7c76a9255c3758a03b0fdf8c41 # 1.2.0
+    uses: nikolay-dementiev/DMDevKit/.github/workflows/ci-retry.yml@e07728b68c293efc2175959baae283518feb594e # 1.3.0
     with:
-      dry-run: true
+      dry-run: false
   trial:
     if: github.event_name == 'pull_request'
-    uses: nikolay-dementiev/DMDevKit/.github/workflows/ci-retry.yml@2ca33ea52bd08d7c76a9255c3758a03b0fdf8c41 # 1.2.0
+    uses: nikolay-dementiev/DMDevKit/.github/workflows/ci-retry.yml@e07728b68c293efc2175959baae283518feb594e # 1.3.0
     with:
       dry-run: true
       run-id: "50045735514"

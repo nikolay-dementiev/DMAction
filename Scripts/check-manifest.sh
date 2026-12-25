@@ -17,17 +17,21 @@
 #    as one used while DMCore is developed next to this package, is refused too. A build
 #    plugin of a dependency runs in every consumer's build, and a manifest that reads the
 #    environment describes more than one package.
-# 2. The installation manifest of README.md works. Its URL is the package's, its version is
-#    that of the newest dated release heading of CHANGELOG.md, and no platform it declares is
+# 2. The installation manifest of README.md works. Its URL is the package's, its version
+#    is that of the newest dated release heading of CHANGELOG.md, which `devkit
+#    check-release --latest` reads (a heading with nothing after its bracket, such as
+#    Unreleased, is passed over, and any other must read '## [x.y.z] - YYYY-MM-DD', or it
+#    is named and not passed over for an older release), and no platform it declares is
 #    below the package's. With only its URL pointed at a throw-away tagged copy of the
 #    tracked manifest and sources, it resolves and builds: a consumer that depends on the
-#    checkout by path cannot show a failure of a version requirement, and only a build shows
-#    a wrong product or package name. The Package.resolved of that build pins the copy and at
-#    most a 1.x release of DMCore, so a consumer resolves nothing else: any other pin is
-#    named with its kind, version and location, and a file that cannot be read, that holds
-#    no pin or more than one pin of the copy or of DMCore, or that is not of format version
-#    2 or 3 is a failure. The build keeps its own cache, so manifests and repositories cached on the
-#    machine of whoever runs this cannot stand in for what the build resolves.
+#    checkout by path cannot show a failure of a version requirement, and only a build
+#    shows a wrong product or package name. The Package.resolved of that build pins the
+#    copy and at most a 1.x release of DMCore, so a consumer resolves nothing else: any
+#    other pin is named with its kind, version and location, and a file that cannot be
+#    read, that holds no pin or more than one pin of the copy or of DMCore, or that is not
+#    of format version 2 or 3 is a failure. The build keeps its own cache, so manifests
+#    and repositories cached on the machine of whoever runs this cannot stand in for what
+#    the build resolves.
 # 3. Fixtures/Consumer builds without a warning. It uses the released public declarations
 #    with their exact types and the shapes the downstream package relies on, so if it
 #    stops building, a consumer's code stops building.
@@ -66,7 +70,7 @@ PACKAGE_URL="https://github.com/nikolay-dementiev/DMAction.git"
 # built-in texts, and exits.
 SELF_TEST_WORK=""
 self_test() {
-    local script total=0 failures=0 dm found
+    local script total=0 failures=0 dm found newest
     script="${BASH_SOURCE[0]}"
     if ! command -v python3 > /dev/null; then
         echo "check-manifest: self-test: python3 is not installed" >&2
@@ -168,12 +172,13 @@ self_test() {
     rule "a manifest that reads the environment" 1 "Package.swift reads the environment" "" "" 'let flag = ProcessInfo.processInfo'
 
     mkdir -p "$SELF_TEST_WORK/probe/consumer"
-    printf '## [Unreleased]\n\n## [2.0.0] - 2026-11-27\n\n## [1.1.0] - 2026-10-03\n' > "$SELF_TEST_WORK/CHANGELOG.md"
+    # The version of the newest release, as `devkit check-release --latest` reads it from the changelog.
+    newest="2.0.0"
     printf '{"platforms":[{"platformName":"ios","version":"18.0"},{"platformName":"watchos","version":"10.0"}]}\n' > "$SELF_TEST_WORK/floors.json"
     installs() {  # <name> <expected status> <expected text> <url> <version> <platforms>
         # shellcheck disable=SC2016  # the backticks are the fence of a Markdown code block
         printf '```swift\nlet package = Package(\n    platforms: [%s],\n    dependencies: [.package(url: "%s", from: "%s")]\n)\n```\n' "$6" "$4" "$5" > "$SELF_TEST_WORK/README.md"
-        judge "$1" "$2" "$3" "$SELF_TEST_WORK/installation.py" "$SELF_TEST_WORK/README.md" "$SELF_TEST_WORK/CHANGELOG.md" "$SELF_TEST_WORK/probe" "$SELF_TEST_WORK/floors.json" "$PACKAGE_URL"
+        judge "$1" "$2" "$3" "$SELF_TEST_WORK/installation.py" "$SELF_TEST_WORK/README.md" "$newest" "$SELF_TEST_WORK/probe" "$SELF_TEST_WORK/floors.json" "$PACKAGE_URL"
     }
     installs "the package URL at the newest release" 0 "2.0.0 DMAction" "$PACKAGE_URL" 2.0.0 ".iOS(.v18), .watchOS(.v10)"
     installs "another URL" 1 "README.md installs from https://example.invalid/DMAction.git" https://example.invalid/DMAction.git 2.0.0 ".iOS(.v18)"
@@ -294,15 +299,28 @@ probe_git() {
         -c commit.gpgsign=false -c tag.gpgSign=false -c core.hooksPath=/dev/null \
         "$@"
 }
+# The version of the newest release is read by `devkit check-release --latest`, through the wrapper
+# of this repository, which prints "<version> <date>". A heading that is not of the form
+# '## [x.y.z] - YYYY-MM-DD' and a changelog with no release heading end it with status 1 and a
+# message on standard error. A changelog that cannot be read ends it with 2: the check could not be
+# made, which is no finding, so this script ends with 2 as well.
+LATEST_STATUS=0
+LATEST="$("$ROOT/Scripts/check-release.sh" --latest "$ROOT/CHANGELOG.md")" || LATEST_STATUS=$?
+if [ "$LATEST_STATUS" -gt 1 ]; then
+    echo "check-manifest: the newest release of CHANGELOG.md could not be read (status $LATEST_STATUS)" >&2
+    exit "$LATEST_STATUS"
+fi
 # Writes the consumer's manifest and prints the version the README asks for and the name of
 # the copy.
-if ! ANSWER="$(python3 - "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$PROBE" "$WORK/manifest.json" "$PACKAGE_URL" <<'PY'
+if [ "$LATEST_STATUS" -eq 1 ]; then
+    FAILED=1
+elif ! ANSWER="$(python3 - "$ROOT/README.md" "${LATEST%% *}" "$PROBE" "$WORK/manifest.json" "$PACKAGE_URL" <<'PY'
 # readme-installation
 import json
 import re
 import sys
 
-readme, changelog, probe, package_manifest, package_url = sys.argv[1:6]
+readme, newest, probe, package_manifest, package_url = sys.argv[1:6]
 blocks = re.findall(r"^```swift\n(.*?)^```$", open(readme, encoding="utf-8").read(), re.S | re.M)
 manifests = [block for block in blocks if "Package(" in block]
 if len(manifests) != 1:
@@ -311,17 +329,11 @@ requirements = re.findall(r'\.package\(url: "([^"]+)", from: "([^"]+)"\)', manif
 if len(requirements) != 1:
     sys.exit("check-manifest: the manifest of README.md does not ask for the package with url: and from:")
 url, version = requirements[0]
-# The version is that of the newest dated release heading, '## [x.y.z] - YYYY-MM-DD'. A heading
-# without a date, such as Unreleased, is passed over: it is a normal state between two releases.
-release = re.search(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$",
-                    open(changelog, encoding="utf-8").read(), re.M)
 problems = []
 if url != package_url:
     problems.append(f"README.md installs from {url}, the package's URL is {package_url}")
-if not release:
-    problems.append("CHANGELOG.md has no release heading of the form '## [version] - date'")
-elif version != release.group(1):
-    problems.append(f"README.md asks for version {version}, the newest release heading of CHANGELOG.md is {release.group(1)}")
+if version != newest:
+    problems.append(f"README.md asks for version {version}, the newest release heading of CHANGELOG.md is {newest}")
 # The build below runs for this Mac, so it cannot see an iOS or watchOS floor: compare them here.
 def version_tuple(text):
     return tuple(int(part) for part in text.split("."))

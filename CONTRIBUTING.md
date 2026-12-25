@@ -59,11 +59,11 @@ the "Command line" section of the README has an example for each command that `W
 | `Scripts/check-wrappers.sh` | that the ten scripts which `WRAPPERS` in `devkit.conf` lists forward to `devkit` faithfully (`lint`, `check-lint-contract`, `check-lint-tool`, `prepare-simulator`, `check-api`, `check-release`, `export-coverage`, `count-tests`, `check-warnings` and this one): `devkit check-wrappers` copies each into a scratch repository whose path holds a space and, with a shim in place of `swift`, checks the command and the arguments that reach `devkit`, the directory, the exit status and both standard streams, that the script ends in an `exec`, that `DEVELOPER_DIR` and standard input reach `swift` as the caller had them, that the first line is `#!/bin/bash`, and that each script works from any directory. Without `WRAPPERS` it ends with status 2 |
 | `Scripts/check-warnings.sh <xcodebuild log> [--expect-compiled <pathspec>]...` | that a build log holds no warning in a file of the repository outside `.build/`, the library's `Sources/` included, and that the files each pathspec lists (tracked files) show as compiled, because no warning means something only if the build compiled them. It ends with status 2 for a log that is not a build of this checkout or compiled nothing, such as the log of a second run on a built tree: build clean. CI runs it on the log of the example build with `'Examples/DMActionExample/*.swift'` |
 | `Scripts/check-api.sh` | the public interface against `Fixtures/API/public-interface.txt`; `--self-test` runs the cases of its normalisation, which DMDevKit carries; `--since <ref>` prints, without a compiler, the lines the baseline lost, changed or gained since a git ref such as a release tag. A deliberate change of the public API runs it with `--update` and commits the new baseline in the same commit |
-| `Scripts/check-release.sh <version>` | that the newest heading of `CHANGELOG.md` is that version, with a release date that is a day of the calendar and notes under it; it also compares the release with the one before it, which is the highest release tag below the version that the commit reaches and which the next heading of the changelog must name, and refuses a version that keeps its major version after a removed or changed line of the interface, after a `### Breaking changes` subsection, or when `Scripts/check-api-digester.sh` reports a break since the previous release. It reads the tags, so it needs the history of the commit with its tags: in a shallow clone it ends with status 2 |
+| `Scripts/check-release.sh <version>` | that the newest heading of `CHANGELOG.md` is that version, with a release date that is a day of the calendar and notes under it; it also compares the release with the one before it, which is the highest release tag below the version that the commit reaches and which the next heading of the changelog must name, and refuses a version that keeps its major version after a removed or changed line of the interface, after a `### Breaking changes` subsection, or when `Scripts/check-api-digester.sh` reports a break since the previous release. It reads the tags, so it needs the history of the commit with its tags: in a shallow clone it ends with status 2. `--latest` prints the newest release heading and `--releases` every one, newest first, as "version date", each with one rule: a heading with nothing after its bracket is passed over and any other must read `## [x.y.z] - YYYY-MM-DD`, or it is named and the command ends with status 1 |
 | `Scripts/export-coverage.sh <result bundle> <target> <output>` | not a check: it exports the line coverage of the library from a result bundle to LCOV, for CI to upload to Codecov |
 | `Scripts/count-tests.sh [--label <text>] <result bundle> <glob>...` | that every test method of the files the globs name ran and passed in the result bundle: a run that lost a test class or skipped a test passes the build and the coverage floor too |
 | `Scripts/check-api-digester.sh <ref>` | that swift-api-digester finds no break between the working tree and a git ref, such as the last release: a protocol requirement added without a default, a method that an extension declares and that becomes a requirement, a narrowed generic requirement; `--self-test` runs it on a scratch package. It builds for the host only, and it does not see a changed default value, an added associated type with a default, or the resolution of an overload |
-| `Scripts/check-manifest.sh` | the manifest, which declares no dependency but DMCore from 1.0.0, no plugin or unsafe flag and does not read the environment; the README's installation manifest built by version, whose resolution pins this package and at most a 1.x release of DMCore; the consumer fixture, the example's tooling and the uses across isolation domains that the compiler must keep rejecting; `--self-test` runs the dependency rule, the reader of the README's installation manifest and the reader of the consumer's `Package.resolved` on built-in texts, with no build and no network |
+| `Scripts/check-manifest.sh` | the manifest, which declares no dependency but DMCore from 1.0.0, no plugin or unsafe flag and does not read the environment; the README's installation manifest built by version, which is the newest release heading of `CHANGELOG.md` as `devkit check-release --latest` reads it, and whose resolution pins this package and at most a 1.x release of DMCore; the consumer fixture, the example's tooling and the uses across isolation domains that the compiler must keep rejecting; `--self-test` runs the dependency rule, the reader of the README's installation manifest and the reader of the consumer's `Package.resolved` on built-in texts, with no build and no network |
 | `Scripts/coverage-gate.sh <result bundle>` | the line coverage of the library |
 | `Scripts/check-snippets.sh` | every Swift block of a tracked Markdown file and of a doc comment in `Sources`, each compiled on its own against the checkout, as written: a manifest, a block for iOS, or a command-line tool for the Mac. A warning fails it too |
 
@@ -75,10 +75,13 @@ changes in those files.
 
 GitHub sometimes gives a macOS job no machine, and the CI run turns red without a fault of the
 branch. The workflow `CI retry` (`.github/workflows/ci-retry-caller.yml`) runs after a failed CI run
-and calls the reusable workflow of DMDevKit that tells such a run from a real failure. It is a dry
-run for now: it starts nothing, and its decision and the table of the jobs are in the job summary of
-its own run in the Actions tab. A pull request that changes the file runs it on a fixed run that lost
-jobs.
+and calls the reusable workflow of DMDevKit that tells such a run from a real failure. It is live:
+when a run lost jobs only for want of a machine, it starts exactly those jobs again, at most 3 times
+for one run. It never touches a real failure, a cancelled run or a release run, and it changes no
+code, secret or pull request; its decision and the table of the jobs are in the job summary of its
+own run in the Actions tab. To switch it off, set `dry-run: true` in the job `retry` of the file; a
+dry run starts nothing. A pull request that changes the file runs the call as a dry run on a fixed run
+that lost jobs.
 
 ## The tools
 
@@ -101,7 +104,7 @@ the root. The other scripts of `Scripts/` have not moved: `check-api-digester.sh
   fetch DMDevKit.
 - `Tools/` also builds `dmaction`, a command line that runs the library at the checked-out commit (`Scripts/dmaction.sh`,
   described in `Documentation/CLI.md`). Its tests run with `swift test --package-path Tools --sanitize=thread`, which CI
-  runs in the `thread-sanitizer` job. Its executable target is `DMActionCLI`, never `dmaction`: the module would differ
+  runs in the `Thread Sanitizer` steps of the `watchos` job. Its executable target is `DMActionCLI`, never `dmaction`: the module would differ
   from `DMAction` only in case, and the Mac file system does not tell them apart.
 - `devkit.conf` holds the settings of this repository that the commands read: the module and the
   library folder, the compiler flags of the interface check, the lint rules and the folder of their
@@ -134,7 +137,8 @@ xcodebuild test -project Examples/DMActionExample/DMActionExample.xcodeproj -sch
 The Xcode project is generated with XcodeGen 2.45.3 from `Examples/DMActionExample/project.yml`,
 and both are committed. Change the spec, not the project:
 `Scripts/check-example-project.sh --update` regenerates the project, and
-`Scripts/check-example-project.sh` checks that the two agree. CI does not install XcodeGen, so this
+`Scripts/check-example-project.sh` checks that the two agree and needs XcodeGen 2.45.3: it stops
+with exit 2 on another version. CI does not install XcodeGen, so this
 check is yours to run before you commit a change to the example's project.
 
 ## Tests
@@ -190,9 +194,11 @@ merge first, then tag. Before the tag is pushed:
    count. Run `Scripts/check-api.sh` first, since the baseline is the interface of the library
    only while that check passes.
 
-On the tag, the release workflow runs the check, makes sure the tagged commit is on `main`, runs the
-whole CI workflow, makes sure the tag still points at the commit CI tested, and drafts a GitHub
-release from the changelog section. Publishing the release stays a manual step.
+On the tag, the release workflow makes sure the tagged commit is a state `main` has been at (a
+commit inside a merged branch is refused; this is a job of its own on a Linux machine, before any
+macOS job), runs the check, runs the whole CI workflow, makes sure with `devkit check-tag --unmoved`
+that the tag still points at the commit CI tested, and drafts a GitHub release from the changelog
+section. Publishing the release stays a manual step.
 
 After the tag, open the package's page on the Swift Package Index,
 https://swiftpackageindex.com/nikolay-dementiev/DMAction, and check that the new version and its
