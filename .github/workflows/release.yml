@@ -23,7 +23,7 @@ jobs:
   tag-on-main:
     permissions:
       contents: read
-    uses: nikolay-dementiev/DMDevKit/.github/workflows/tag-on-main.yml@8c2cfa3bde788ef36c4c242092f6dbebca6d27fd
+    uses: nikolay-dementiev/DMDevKit/.github/workflows/tag-on-main.yml@e07728b68c293efc2175959baae283518feb594e # 1.3.0
 
   check:
     needs: tag-on-main
