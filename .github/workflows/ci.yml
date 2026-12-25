@@ -481,9 +481,13 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
       # Restores Tools/.build before the first call of devkit. The key names the compiler, so this
-      # comes after the step that selects Xcode.
+      # comes after the step that selects Xcode. The checkout lies in a folder, and GitHub finds
+      # the action, the cache path and the files of hashFiles from the root of the workspace,
+      # not from working-directory.
       - name: Restore the tools build
-        uses: ./.github/actions/tools-cache
+        uses: ./example-checkout/.github/actions/tools-cache
+        with:
+          prefix: example-checkout/
       # The first launch on a simulator that is still booting can fail to install the test
       # runner, so the simulator is booted and ready before the tests start.
       - name: Prepare the simulator

@@ -4,6 +4,15 @@ description: >-
   a job does not build DMDevKit again. The key is the manifest of Tools and the compiler in use:
   a build made by another compiler is not reused, and a key without the compiler would hit on every
   run and keep a cache that the job rebuilds each time.
+inputs:
+  prefix:
+    description: >-
+      The folder of the checkout, with a slash at the end, for a job that does not check the
+      repository out into the root of the workspace. GitHub reads the path of the cache and the
+      files of hashFiles from the root of the workspace, not from working-directory. Empty for a
+      checkout in the root.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -24,5 +33,5 @@ runs:
       if: ${{ steps.compiler.outputs.name != '' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: Tools/.build
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.name }}-${{ hashFiles('Tools/Package.swift', 'Tools/Package.resolved') }}
+        path: ${{ inputs.prefix }}Tools/.build
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.name }}-${{ hashFiles(format('{0}Tools/Package.swift', inputs.prefix), format('{0}Tools/Package.resolved', inputs.prefix)) }}
