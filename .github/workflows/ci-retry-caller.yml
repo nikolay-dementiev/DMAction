@@ -1,0 +1,27 @@
+name: CI retry
+
+# A dry run: after a failed CI run this calls the reusable workflow of DMDevKit, whose job summary shows what it would do
+# when GitHub gave some macOS jobs no machine, and nothing is started. `retry` runs after a CI run that failed; `trial` runs on a
+# pull request that changes this file, on a fixed run that lost jobs, so that the call runs before it is merged. Turning the call
+# live is a change of its own. `devkit ci-changes --check-retry-caller` proves this file in the job `changes` of ci.yml.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request:
+    paths: [".github/workflows/ci-retry-caller.yml"]
+permissions:
+  actions: write
+  checks: read
+jobs:
+  retry:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
+    uses: nikolay-dementiev/DMDevKit/.github/workflows/ci-retry.yml@2ca33ea52bd08d7c76a9255c3758a03b0fdf8c41 # 1.2.0
+    with:
+      dry-run: true
+  trial:
+    if: github.event_name == 'pull_request'
+    uses: nikolay-dementiev/DMDevKit/.github/workflows/ci-retry.yml@2ca33ea52bd08d7c76a9255c3758a03b0fdf8c41 # 1.2.0
+    with:
+      dry-run: true
+      run-id: "50045735514"
